@@ -8,10 +8,10 @@
 调用::
 
 from mait_3h import process
-    process(time_inputs=["202608200000", "202608201200"], is_multi=False, pro_count=3)
+    process(time_inputs=["202608200000", "202608201200"], pro_count=3)
 
-    python -m cli --time-inputs=202608200000
-    python -m cli --time-inputs=202608200000,202608201200 --is-multi=true --pro-count=4
+    python -m cli time_inputs=202608200000
+    python -m cli time_inputs=202608200000,202608201200 pro_count=4
     python src/mait_3h.py
 """
 from __future__ import annotations
@@ -34,12 +34,20 @@ def _bootstrap_paths():
 
 _bootstrap_paths()
 
-from mait_3_plugin import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from multi_rain_mait03_blending.src.mait_3_plugin import (
     AnalysisTsWeightProcess,
     StationDataInterp2GridDataProcess,
     DataFlgProcess,
 )
-from mait_3_plugin_util import (
+from multi_rain_mait03_blending.src.mait_3_plugin_util import (
     write_beta,
     _data_write_to_micaps3,
     get_now_beta_file_path,
@@ -53,7 +61,7 @@ from mait_3_plugin_util import (
     _read_now_source_micaps3_micaps4,
     read_grid_mask,
 )
-from utils.util_env import (
+from multi_rain_mait03_blending.src.utils.util_env import (
     get_resolved_paths,
     get_default_clip_coords,
     get_default_predict_valid_list,

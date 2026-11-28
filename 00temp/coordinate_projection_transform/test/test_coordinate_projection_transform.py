@@ -10,7 +10,7 @@ def test_project_layout():
 def test_core_source_files_exist():
     root = Path(__file__).resolve().parent.parent
     for name in (
-        "util_plugin.py",
+        "coordinate_projection_transform_util_plugin.py",
         "cube_lonlat_to_equal.py",
         "cube_equal_to_lonlat.py",
         "cube_lonlat_to_equal_cartopy.py",

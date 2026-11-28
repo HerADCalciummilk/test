@@ -6,20 +6,21 @@
 
 在本包目录执行::
 
-    python cli/ens_nbhood.py --input-data-path PATH --neighbourhood-output probabilities --radii 20000
-    python -m cli.ens_nbhood --input-data-path PATH --neighbourhood-output probabilities --radii 20000
+    python -m cli input_data_path=PATH neighbourhood_output=probabilities radii=20000
 
 Python::
 
-    from cli.ens_nbhood import EnsNbhoodCli
-    EnsNbhoodCli.call(input_data_path="PATH", neighbourhood_output="probabilities", radii=[20000])
+    from cli.neighbourhood_probability_processing_cli import process
+    process(input_data_path="PATH", neighbourhood_output="probabilities", radii=[20000])
+
+``radii`` 有多个半径时，命令行用逗号分隔，如 ``radii=10000,20000``。
 """
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Optional
 
 import numpy as np
 import xarray as xr
@@ -60,16 +61,16 @@ def _as_number_list(value, kind):
 def process(
     input_data_path: str,
     neighbourhood_output: str,
-    radii: Sequence[float],
+    radii: list[float],
     mask_path: Optional[str] = None,
     output_path: Optional[str] = None,
     *,
     neighbourhood_shape: str = "square",
-    lead_times: Optional[Sequence[int]] = None,
+    lead_times: Optional[list[int]] = None,
     degrees_as_complex: bool = False,
     weighted_mode: bool = False,
     area_sum: bool = False,
-    percentiles: Optional[Sequence[float]] = None,
+    percentiles: Optional[list[float]] = None,
     halo_radius: Optional[float] = None, config=None) -> xr.DataArray:
     """执行邻域处理。
 
@@ -180,7 +181,7 @@ def process(
             re_mask=True,
         )
         # CLI 经 meb 读盘得到普通 DataArray，仅支持外部 mask；内部掩码需 MaskedArray
-        # 输入（见 docs/nbhood.md），不在 CLI 场景内。
+        # 输入（见 docs/neighbourhood_probability_processing.md），不在 CLI 场景内。
         result = nbhood.process(work_input_data, mask=mask)
     else:
         result = GeneratePercentilesFromANeighbourhood(

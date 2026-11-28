@@ -15,7 +15,15 @@ import os
 from datetime import datetime
 
 # 从 data_schema 导入算法结构常量（保持向后兼容的 * 导出）
-from resource.data_schema import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from weather_phenom_grid_12h.resource.data_schema import (
     VARS_240H, VARS_72H, ALL_VARS,
     FORECAST_INTERVAL,
     MAX_FORECAST_HOUR_240, MAX_FORECAST_HOUR_72,

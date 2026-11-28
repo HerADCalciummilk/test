@@ -1,5 +1,5 @@
 # 资源目录
 
-`conf.ini` 是命令行运行配置（包内唯一默认 ini）。
+`timesplit.ini` 是命令行运行配置。
 
-对应入口：`cli/cal_griddata_TimeSplit_plugin_cli.py`。在本包目录执行，例如 `python -m cli.cal_griddata_TimeSplit_plugin_cli`。没写的参数先读这里，配置里也没有再用代码预设。也可通过 `--config` 指定其它 ini。
+每个源码主模块对应 `cli/<模块名>_cli.py`。在本包目录执行，例如 `python -m cli input_fh=0,72,3 output_fh=0,72,1 input_fmt=<预报模板> time=2023070100`。没写的参数先读这里，配置里也没有再用代码预设。

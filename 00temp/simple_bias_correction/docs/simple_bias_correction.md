@@ -4,6 +4,10 @@
 - 迁移目标：适配 `meteva_base` 六维网格（`member, level, time, dtime, lat, lon`）；主入口为 `xarray.DataArray`，底层误差/订正函数亦支持 `numpy.ndarray`
 - **本模块做什么**：由历史预报与实况估计空间偏差场，再对当前预报做加性订正
 
+## 算法实现原理
+
+用历史预报减去实况，得到空间上的平均加性偏差。订正时从当前预报减去这块偏差场。缺测不进入平均。
+
 ## 1. 组件说明
 
 | 组件                            | 路径                                                           | 说明                            |
@@ -14,8 +18,8 @@
 | `ApplyBiasCorrection`         | 同上                                                           | 拆分预报/偏差、可选多偏差平均、订正与裁剪         |
 | 辅助函数                          | `simple_bias_correction/src/utils/_calibration_utilities.py` | 时间配对、单位换算、`time_bounds` 处理等   |
 | 测试数据预处理                       | `simple_bias_correction/cli/preprocess_test_data.py`         | 官方投影样例 → meb / 经纬对照           |
-| `cal_calculate_forecast_bias` | `simple_bias_correction/cli/cal_calculate_forecast_bias.py`  | 读历史预报/实况 nc，写出偏差场             |
-| `prb_bias_correction`         | `simple_bias_correction/cli/prb_bias_correction.py`          | 读预报与偏差 nc，写出订正场               |
+| `cal_calculate_forecast_bias_cli` | `simple_bias_correction/cli/cal_calculate_forecast_bias_cli.py`  | 读历史预报/实况 nc，写出偏差场             |
+| `simple_bias_correction_cli`         | `simple_bias_correction/cli/simple_bias_correction_cli.py`          | 读预报与偏差 nc，写出订正场               |
 | 验证 Notebook                   | `simple_bias_correction/nbs/simple_bias_correction.ipynb`    | 与 IMPROVER 原方法及 KGO 对照        |
 
 ## 2. 核心计算
@@ -199,11 +203,11 @@ corrected = ApplyBiasCorrection(
 
 两个示例脚本与两个插件一一对应，输入均为**预处理后的 meb 六维 `.nc`**。可从仓库根目录直接运行脚本（先修改脚本底部 `if __name__ == "__main__"` 中的路径与参数），也可在业务代码中调用其 `process()` 函数。
 
-### 9.1 `cal_calculate_forecast_bias`（偏差计算）
+### 9.1 `cal_calculate_forecast_bias_cli`（偏差计算）
 
 | 项目   | 说明                                                          |
 |------|-------------------------------------------------------------|
-| 脚本   | `simple_bias_correction/cli/cal_calculate_forecast_bias.py` |
+| 脚本   | `simple_bias_correction/cli/cal_calculate_forecast_bias_cli.py` |
 | 对应插件 | `CalculateForecastBias`                                     |
 | 输入   | 历史预报文件 + 实况文件（多文件时沿 `time` 拼接）                              |
 | 输出   | 偏差场 `forecast_error_of_<原预报名>`                              |
@@ -219,7 +223,7 @@ corrected = ApplyBiasCorrection(
 业务代码调用示例（与脚本 `__main__` 等价）：
 
 ```python
-from simple_bias_correction.cli.cal_calculate_forecast_bias import process
+from simple_bias_correction.cli.cal_calculate_forecast_bias_cli import process
 
 bias = process(
     historic_forecast_paths=[
@@ -236,11 +240,11 @@ bias = process(
 )
 ```
 
-### 9.2 `prb_bias_correction`（偏差订正）
+### 9.2 `simple_bias_correction_cli`（偏差订正）
 
 | 项目   | 说明                                                  |
 |------|-----------------------------------------------------|
-| 脚本   | `simple_bias_correction/cli/prb_bias_correction.py` |
+| 脚本   | `simple_bias_correction/cli/simple_bias_correction_cli.py` |
 | 对应插件 | `ApplyBiasCorrection`                               |
 | 输入   | 一个当前预报 + 零个或多个偏差场（变量名含 `forecast_error`）            |
 | 输出   | 订正后预报                                               |
@@ -258,7 +262,7 @@ bias = process(
 业务代码调用示例：
 
 ```python
-from simple_bias_correction.cli.prb_bias_correction import process
+from simple_bias_correction.cli.simple_bias_correction_cli import process
 
 corrected = process(
     forecast_path="cli_input/20220814T0300Z-PT0003H00M-wind_speed_at_10m.nc",
@@ -272,7 +276,7 @@ corrected = process(
 
 - **输入**：须经 `meb.checkout_griddata` 兼容的六维格式；脚本内部以 `valid_val=(-inf, inf, NaN)` 读入，避免 meb 默认真实值范围误置空风速等诊断量；预报与实况/偏差须已在同一水平网格。
 - **写出**：使用 `xarray.DataArray.to_netcdf()` 直写，编码 `dtype="float32"`、`_FillValue=NaN`，写-读回**无精度损失**。（历史版本曾用 `meb.write_griddata_to_nc`，其 `effectiveNum` 量化机制会造成显著精度损失，已弃用。）
-- **业务链路**：历史预报/实况 → `cal_calculate_forecast_bias` → 偏差场 → `prb_bias_correction`（当前预报 + 偏差场）→ 订正后预报。
+- **业务链路**：历史预报/实况 → `cal_calculate_forecast_bias_cli` → 偏差场 → `simple_bias_correction_cli`（当前预报 + 偏差场）→ 订正后预报。
 - **预处理**：官方样例需先运行 `python simple_bias_correction/cli/preprocess_test_data.py` 生成 `cli_input/` 等 meb 版本输入。
 - **对照验证**：见 `simple_bias_correction/nbs/simple_bias_correction.ipynb` §5 CLI 端到端验证（写回-读回结果与原 IMPROVER CLI、KGO 逐点对比）。
 
@@ -287,10 +291,10 @@ pytest simple_bias_correction/test/test_apply_bias_correction.py
 
 ```powershell
 python simple_bias_correction/cli/preprocess_test_data.py
-python simple_bias_correction/cli/cal_calculate_forecast_bias.py
-python simple_bias_correction/cli/prb_bias_correction.py
+python simple_bias_correction/cli/cal_calculate_forecast_bias_cli.py
+python simple_bias_correction/cli/simple_bias_correction_cli.py
 
-# 包根目录子命令（等价）
-python -m cli calc-bias
-python -m cli apply-bias
+# 包根目录子命令（等价）；多文件用逗号分隔
+python -m cli calc-bias historic_forecast_paths=h1.nc,h2.nc truth_paths=t1.nc,t2.nc output_path=bias.nc
+python -m cli apply-bias forecast_path=fcst.nc bias_paths=bias1.nc,bias2.nc output_path=corrected.nc
 ```

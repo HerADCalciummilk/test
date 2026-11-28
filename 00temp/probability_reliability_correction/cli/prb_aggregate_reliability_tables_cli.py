@@ -8,13 +8,15 @@
 
 在本包目录执行::
 
-    python -m cli aggregate --reliability-table-paths PATH
-    python cli/prb_aggregate_reliability_tables.py --reliability-table-paths PATH
+    python -m cli aggregate reliability_table_paths=a.nc,b.nc coordinates=latitude,longitude
 
 Python::
 
-    from cli.prb_aggregate_reliability_tables import PrbAggregateReliabilityTablesCli
-    PrbAggregateReliabilityTablesCli.call(reliability_table_paths=["PATH"])
+    from cli.prb_aggregate_reliability_tables_cli import process
+    process(reliability_table_paths=["PATH"])
+
+``reliability_table_paths`` 和 ``coordinates`` 在命令行用逗号分隔多个值，
+由装饰器的 ``casters`` 转成列表。
 """
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ import xarray as xr
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"reliability_table_paths": "list_keep", "coordinates": "list_keep"})
 def process(
     reliability_table_paths: Sequence[Union[str, Path]],
     *,

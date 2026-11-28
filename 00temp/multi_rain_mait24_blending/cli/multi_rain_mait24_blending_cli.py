@@ -22,14 +22,22 @@ import pandas as pd
 
 from utils.merge_params import merge_params
 from utils.multipro_plugin import SimpleParallelTool
-from utils.util_context import build_run_context
-from mait_24_plugin import AnalysisTsWeightProcess, StationDataInterp2GridDataProcess
-from mait_24_plugin_util import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from multi_rain_mait24_blending.src.utils.util_context import build_run_context
+from multi_rain_mait24_blending.src.mait_24_plugin import AnalysisTsWeightProcess, StationDataInterp2GridDataProcess
+from multi_rain_mait24_blending.src.mait_24_plugin_util import (
     _read_history_source_micaps3,
     _read_now_source_micaps3_micaps4,
     _analysis_background_ini,
 )
-from utils.util_new import (
+from multi_rain_mait24_blending.src.utils.util_new import (
     read_grid_mask_nc,
     _prepare,
     _analysis_para_ini,

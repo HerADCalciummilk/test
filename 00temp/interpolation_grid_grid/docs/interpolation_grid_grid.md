@@ -65,7 +65,7 @@
 | `grid` | `process` | 是 | — | 目标网格 |
 
 ```python
-from interp_gg_plugin import InterpGg
+from interpolation_grid_grid.src.interp_gg_plugin import InterpGg
 import meteva_base as meb
 
 grd = meb.read_griddata_from_nc("source.nc")
@@ -88,7 +88,7 @@ result = InterpGg(method="linear", outer_value=0.0).process(grd, grid)
 | `grid` | `process` | 是 | — | 目标网格 |
 
 ```python
-from interp_gg_linear_plugin import InterpGgLinear
+from interpolation_grid_grid.src.interp_gg_linear_plugin import InterpGgLinear
 import meteva_base as meb
 
 grd = meb.read_griddata_from_nc("source.nc")
@@ -102,7 +102,7 @@ result = InterpGgLinear(outer_value=0.0).process(grd, grid)
 对索引 `np.around` 取最近源格点赋值。循环场经度取模；非循环场索引钳制在有效范围。参数表与 Linear 相同（`outer_value` / `grd` / `grid`）。
 
 ```python
-from interp_gg_nearest_plugin import InterpGgNearest
+from interpolation_grid_grid.src.interp_gg_nearest_plugin import InterpGgNearest
 result = InterpGgNearest(outer_value=0.0).process(grd, grid)
 # 等价：InterpGg(method="nearest", outer_value=0.0).process(grd, grid)
 ```
@@ -112,7 +112,7 @@ result = InterpGgNearest(outer_value=0.0).process(grd, grid)
 对邻域 `p,q ∈ {-1,0,1,2}` 用三次核加权累加；邻点下标按源网格边界钳制。参数表与 Linear 相同。
 
 ```python
-from interp_gg_cubic_plugin import InterpGgCubic
+from interpolation_grid_grid.src.interp_gg_cubic_plugin import InterpGgCubic
 result = InterpGgCubic(outer_value=0.0).process(grd, grid)
 # 等价：InterpGg(method="cubic", outer_value=0.0).process(grd, grid)
 ```
@@ -140,7 +140,7 @@ result = InterpGgCubic(outer_value=0.0).process(grd, grid)
 | `grid` | `process` | 是 | — | 目标网格 |
 
 ```python
-from interp_gg_conservative_plugin import InterpGgConservative
+from interpolation_grid_grid.src.interp_gg_conservative_plugin import InterpGgConservative
 import meteva_base as meb
 
 grd = meb.read_griddata_from_nc("source.nc")
@@ -211,7 +211,7 @@ flowchart TD
 业务主入口。
 
 ```python
-from interp_gg_landsea_plugin import InterpGgLandSea
+from interpolation_grid_grid.src.interp_gg_landsea_plugin import InterpGgLandSea
 
 result = InterpGgLandSea(
     regrid_mode="bilinear",
@@ -238,7 +238,7 @@ result = InterpGgLandSea(
 一般由 `InterpGgLandSea` 在 `nearest-with-mask` 时调用；也可单独使用。
 
 ```python
-from interp_gg_landsea_plugin import AdjustLandSeaPoints
+from interpolation_grid_grid.src.interp_gg_landsea_plugin import AdjustLandSeaPoints
 
 AdjustLandSeaPoints(
     extrapolation_mode="nan",
@@ -259,7 +259,7 @@ AdjustLandSeaPoints(
 通常经 `InterpGgLandSea` 调用；源场须为经纬规则网。
 
 ```python
-from interp_gg_landsea2_plugin import InterpGgLandSea2
+from interpolation_grid_grid.src.interp_gg_landsea2_plugin import InterpGgLandSea2
 
 InterpGgLandSea2(
     regrid_mode="bilinear-2",
@@ -363,5 +363,3 @@ result = tran_regrid(
 4. 等距经纬、域内：`method="linear"` 与 LandSea `bilinear` 通常接近；最近邻在格心附近可能有格点级差。
 5. 输入宜已规范化为六维 meb 场；`*-2` 源场仅支持经纬规则网；Conservative 仅正交规则经纬网。
 6. 依赖：`meteva_base`、`numpy`、`scipy`（LandSea / Conservative）、包内 / 共享 `utils.base_plugin`。
-
-说明与对比 Notebook：`nbs/interpolation_grid_grid_说明.ipynb`、`nbs/cmp_gg_vs_regrid.ipynb`。

@@ -10,7 +10,7 @@
 
 | 算法种类 | 算法代号 | 算法功能 | 更新时间 | 贡献人 | 源码与配置位置 | CLI 入口 | 仍存在问题 |
 |----------|----------|----------|----------|--------|----------------|----------|------------|
-| 短临预报 · 降水集成 | **mait_1h** / multi_rain_mait01_blending | 1 小时多模式 Micaps3 站点降水 TS 动态加权集成；频率匹配订正；Cressman 插值至格点；输出 Micaps3 站点 + Micaps4/NC 格点产品；`is_multi` 控制多进程 | 2026-07-23 | 郭云谦、曹勇、陈荣 | 见下表「mait_1h 目录明细」 | `python -m cli --time-inputs=...`<br>`from mait_1h import process`<br>`python src/mait_1h.py`（`__main__` 内直接传参）<br>`python -m cli verify ...` | 见下表「mait_1h 待办」 |
+| 短临预报 · 降水集成 | **mait_1h** / multi_rain_mait01_blending | 1 小时多模式 Micaps3 站点降水 TS 动态加权集成；频率匹配订正；Cressman 插值至格点；输出 Micaps3 站点 + Micaps4/NC 格点产品；`pro_count` 大于 1 时多进程 | 2026-07-23 | 郭云谦、曹勇、陈荣 | 见下表「mait_1h 目录明细」 | `python -m cli time_inputs=...`<br>`from mait_1h import process`<br>`python src/mait_1h.py`（`__main__` 内直接传参）<br>`python -m cli.verify ...` | 见下表「mait_1h 待办」 |
 
 ---
 
@@ -20,7 +20,7 @@
 |------|------|------|
 | 执行入口 | `src/mait_1h.py` | `process(...)` / `RunProcess` 供模块引用；`__main__` 中直接传参运行 |
 | CLI 路由 | `cli/__main__.py` | `python -m cli` 解析参数（Clize，含中文说明）→ `mait_1h.process` |
-| 检验 CLI | `cli/verify.py` | prepare / result / ts / plot-dt；`python -m cli verify ...` |
+| 检验 CLI | `cli/verify.py` | prepare / result / ts / plot-dt；`python -m cli.verify ...` |
 | 算法核心 | `src/mait_1_plugin.py` | TS 权重、DataFlg、Cressman 插值 |
 | 读数 | `src/mait_1_plugin_util.py` | Micaps3/M4/NC 读数、background、时间回溯 |
 | 运行上下文 | `src/utils/util_context.py` | `RunContext`、`build_run_context`、`dt_search_base` |
@@ -46,7 +46,7 @@
 | 1 | docs / nbs / README 旧入口文案 | 统一为 `python -m cli` / `mait_1h.process` / `__main__` 传参 |
 | 2 | 依赖清单可能不完整 | 按 meteva / clize 等补全 `requirements` 并入库 |
 | 3 | 生产数据路径不在仓库内 | 部署配置 `para_1.ini` 与 background；本地以单元测试为主 |
-| 4 | 默认 `para_ini=resource/local.ini` | 生产改为 `para_1.ini` 或 CLI `--para-path` |
+| 4 | 默认 `para_ini=resource/local.ini` | 生产改为 `para_1.ini` 或 CLI `para_path` |
 | 5 | 改造前后对比未在新结构复验 | 目标环境重跑 notebook 对比段 |
 | 6 | 尚未迁入正式 `NIMM/05blending/` | 路径与包名按仓库规范再调整 |
 | 7 | 完整业务试跑未做 | 用真实 Micaps 数据验证集成效果与多进程 |

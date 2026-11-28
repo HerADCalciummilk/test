@@ -9,14 +9,14 @@ from __future__ import annotations
 
 from typing import Any, List, Optional, Sequence
 
-from gam_grid import (
+from samos_probability_calibration.src.gam_grid import (
     calculate_grid_statistics,
     normalize_gam_fields,
     normalize_gam_input,
     prepare_data_for_gam,
     validate_gam_features,
 )
-from gam_models import GAMFit
+from samos_probability_calibration.src.gam_models import GAMFit
 
 GAMModels = List[Any]
 

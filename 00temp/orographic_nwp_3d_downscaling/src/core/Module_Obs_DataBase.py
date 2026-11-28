@@ -15,7 +15,7 @@ try:
 except ImportError:
   pass
   #print(__name__+':run in windows or no install pygrib')
-import Module_MyFunction as MMyfun
+import orographic_nwp_3d_downscaling.src.core.Module_MyFunction as MMyfun
 import collections
 from configparser import ConfigParser
 

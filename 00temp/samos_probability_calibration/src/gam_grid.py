@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from emos_grid import (
+from emos_probability_calibration.src.emos_grid import (
     GRID_DTIME_DIM,
     GRID_LAT_DIM,
     GRID_LEVEL_DIM,
@@ -19,7 +19,7 @@ from emos_grid import (
     SPATIAL_COORD_PRECISION,
     normalize_grid_input,
 )
-from gam_models import GAMPredict
+from samos_probability_calibration.src.gam_models import GAMPredict
 
 STATIC_MERGE_COLS = (GRID_LAT_DIM, GRID_LON_DIM)
 

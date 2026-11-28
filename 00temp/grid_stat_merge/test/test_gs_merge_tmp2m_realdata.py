@@ -5,10 +5,10 @@ import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(_ROOT), str(_ROOT / "src")]
+sys.path[:0] = [str(_ROOT)]
 
 import meteva.base as meb
-from grid_stat_merge import do_gs_merge
+from grid_stat_merge.src.grid_stat_merge import do_gs_merge
 
 GRID = r"D:\data1\zhongzhuan\20260828\model_RT\globalECMWF_D1D\TMP_2M\2026\20260826\2026082600.012.nc"
 STA = r"D:\data1\zhongzhuan\20260828\107_Observation\TEM_national\sfc\20260826\h01_202608262000.m3"

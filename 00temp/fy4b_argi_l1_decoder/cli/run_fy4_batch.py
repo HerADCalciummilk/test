@@ -1,4 +1,12 @@
-from fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from fy4b_argi_l1_decoder.src.fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
 
 
 plugin = FY4BatchLatLonChannelPlugin(

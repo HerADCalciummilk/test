@@ -20,7 +20,7 @@ multi_optimize_tp_24h/
 ## 快速开始
 
 1. 安装依赖：`pip install -r requirements-cli.txt`
-2. 修改 `resource/optimize_tp_24.ini` 运行参数（含 `rpt_list` 起报）
+2. 修改 `resource/conf.ini` 运行参数（含 `rpt_times` 起报；`python -m cli` 读这个文件，`optimize_tp_24.ini` 是原主程序 `src/` 的配置）
 3. 修改 `resource/*.json` 数据路径
 4. 将 `mask010.nc` 放入 `resource/` 目录
 5. 运行：
@@ -28,12 +28,12 @@ multi_optimize_tp_24h/
 ```bash
 # 命令行：原主程序 correct_tp_24h（cal_optical_flow + interpolation）
 python -m cli --help
-python -m cli --plugin=resource/ecmwf.json
-python -m cli --rpt-list=2025100100,2025100112 --is-multi true --pro-count 8
+python -m cli plugin=resource/ecmwf.json
+python -m cli rpt_times=2025100100,2025100112 pro_count=8
 
 # 模块调用
-# from correct_tp_24h import process
+# from frequency_matching_rain24.src.correct_tp_24h import process
 # process(plugin="resource/ecmwf.json", is_multi=True, pro_count=8)
 ```
 
-整理登记见 `NIMM_list.md`、`00log/`、`00temp/`。详细说明见 [docs/multi_optimize_tp_24h_程序说明.md](docs/multi_optimize_tp_24h_程序说明.md)。
+整理登记见 `NIMM_list.md`、`00log/`、`00temp/`。详细说明见 [docs/frequency_matching_rain24.md](docs/frequency_matching_rain24.md)。

@@ -98,7 +98,7 @@ def test_origin_binds_original_modules():
 
 
 def test_resolved_paths():
-    from utils.util_env import get_resolved_paths
+    from frequency_matching_rain24.src.utils.util_env import get_resolved_paths
 
     paths = get_resolved_paths()
     assert "station_info" in paths

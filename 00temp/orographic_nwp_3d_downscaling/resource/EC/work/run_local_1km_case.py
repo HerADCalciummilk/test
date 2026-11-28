@@ -11,7 +11,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.fast_refine_interp_plugin import FastRefineInterpPlugin
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[4])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from orographic_nwp_3d_downscaling.src.fast_refine_interp_plugin import FastRefineInterpPlugin
 
 EC_ROOT = Path(__file__).resolve().parents[1]
 WORK_DIR = Path(__file__).resolve().parent

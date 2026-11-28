@@ -19,7 +19,7 @@ for _p in (str(_REPO), str(_SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from src import fft_merge  # noqa: E402
+from wind_fft_blending.src import fft_merge  # noqa: E402
 from meteva import base as meb  # noqa: E402
 
 

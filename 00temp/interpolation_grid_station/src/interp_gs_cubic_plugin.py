@@ -13,7 +13,7 @@ import copy
 import meteva_base as meb
 import numpy as np
 
-from gs_helpers import reset_global_griddata, reset_lon_range
+from interpolation_grid_station.src.gs_helpers import reset_global_griddata, reset_lon_range
 from utils.base_plugin import PostProcessingPlugin
 
 

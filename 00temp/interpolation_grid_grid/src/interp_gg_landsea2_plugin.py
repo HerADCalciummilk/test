@@ -23,13 +23,13 @@ import xarray as xr
 import meteva_base as meb
 
 from utils.base_plugin import PostProcessingPlugin
-from utils.bilinear import (
+from interpolation_grid_grid.src.utils.bilinear import (
     adjust_for_surface_mismatch,
     apply_weights,
     basic_indexes,
     basic_weights,
 )
-from utils.grid import (
+from interpolation_grid_grid.src.utils.grid import (
     calculate_input_grid_spacing,
     classify_input_surface_type,
     classify_output_surface_type,
@@ -44,7 +44,7 @@ from utils.grid import (
     slice_mask_data_by_domain,
     unflatten_spatial_dimensions,
 )
-from utils.nearest import nearest_regrid, nearest_with_mask_regrid
+from interpolation_grid_grid.src.utils.nearest import nearest_regrid, nearest_with_mask_regrid
 
 NEAREST = "nearest"
 BILINEAR = "bilinear"

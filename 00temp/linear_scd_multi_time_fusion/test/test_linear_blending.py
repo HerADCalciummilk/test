@@ -7,7 +7,7 @@ import configparser
 import numpy as np
 
 from linear_scd_multi_time_fusion.src.conf_overrides import CONF_KEYS, apply_conf_overrides
-from linear_scd_multi_time_fusion.src.linear_blending import linear_blending_forecast
+from linear_scd_multi_time_fusion.src.linear_scd_multi_time_fusion_util_plugin import linear_blending_forecast
 
 
 def test_linear_blending_with_per_frame_weights() -> None:

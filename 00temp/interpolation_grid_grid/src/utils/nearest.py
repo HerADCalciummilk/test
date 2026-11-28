@@ -11,8 +11,8 @@ from typing import Tuple
 import numpy as np
 from numpy import ndarray
 
-from utils.grid import similar_surface_classify
-from utils.idw import nearest_input_pts
+from interpolation_grid_grid.src.utils.grid import similar_surface_classify
+from interpolation_grid_grid.src.utils.idw import nearest_input_pts
 
 
 def nearest_with_mask_regrid(

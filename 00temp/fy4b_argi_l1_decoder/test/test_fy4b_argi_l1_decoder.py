@@ -10,9 +10,9 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 
-from fy4agri.metadata import CHANNELS, parse_channels
-from fy4_batch_latlon_channel_plugin import parse_fy4_filename, parse_time
-from fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
+from fy4b_argi_l1_decoder.src.fy4agri.metadata import CHANNELS, parse_channels
+from fy4b_argi_l1_decoder.src.fy4_batch_latlon_channel_plugin import parse_fy4_filename, parse_time
+from fy4b_argi_l1_decoder.src.fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
 
 
 def test_parse_channels_range_and_list():

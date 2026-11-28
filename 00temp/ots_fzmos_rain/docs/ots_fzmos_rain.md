@@ -9,7 +9,7 @@ OTS（Optimal Threshold Scheme，最优阈值方案）用历史站点实况和 E
 1. `threshold`：对应原 autofjyz。读历史样本，由 `OtsThresholdPlugin` 生成 20 个时效、10 个降水等级的阈值表。
 2. `forecast`：对应原 autofcast。读 12 小时降水场和阈值表，由 `OtsForecastPlugin` 做插值订正，并合成 24 小时降水。
 
-`task=both` 时，订正直接使用刚算出的阈值表。20 个时效为 12、24、…、240 小时。等级阈值为 0.1、1、5、10、25、35、50、75、100、150 毫米。搜索上下限和分段订正在 `ots_fzmos_rain_util_plugin`（实现文件 `_util_plugin.py`）。
+`task=both` 时，订正直接使用刚算出的阈值表。20 个时效为 12、24、…、240 小时。等级阈值为 0.1、1、5、10、25、35、50、75、100、150 毫米。搜索上下限和分段订正在 `ots_fzmos_rain_util_plugin`（实现文件 `ots_fzmos_rain_util_plugin.py`）。
 
 `pro_count` 大于 1 时，并行在插件内部完成，不在命令行再套一层进程池。
 

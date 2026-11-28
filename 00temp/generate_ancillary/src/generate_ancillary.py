@@ -29,7 +29,7 @@ from cf_units import Unit as CfUnit
 from numpy import ndarray
 from numpy.ma.core import MaskedArray
 
-from generate_ancillary.src.util_plugin import make_mask_griddata
+from generate_ancillary.src.generate_ancillary_util_plugin import make_mask_griddata
 from generate_ancillary.utils.base_plugin import BasePlugin
 
 # 以下字典定义了默认的以米为单位的地形高度带（亦可作为 thresholds_dict 缺省配置）

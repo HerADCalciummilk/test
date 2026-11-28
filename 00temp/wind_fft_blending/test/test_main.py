@@ -20,7 +20,7 @@ for _p in (str(_REPO), str(_SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from main import process  # noqa: E402
+from wind_fft_blending.src.main import process  # noqa: E402
 
 
 def _require_sample(sample: str = "a"):

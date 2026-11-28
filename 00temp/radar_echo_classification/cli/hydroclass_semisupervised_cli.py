@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/hydroclass_semisupervised_main.py --refl-path PATH [--output-path PATH]
-    python -m cli.hydroclass_semisupervised_main --refl-path PATH
+    python -m cli hydroclass_semisupervised refl_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.hydroclass_semisupervised_main import HydroclassSemisupervisedMainCli
-    HydroclassSemisupervisedMainCli.call(refl_path="PATH")
+    from cli.hydroclass_semisupervised_cli import process
+    process(refl_path="PATH")
 """
 
 from __future__ import annotations
@@ -59,7 +58,12 @@ def _read_mass_centers(path: Optional[str]) -> np.ndarray | None:
         return np.loadtxt(file_path)
 
 
-@merge_params()
+def _float_list(text):
+    """命令行逗号串转浮点列表；单个值也返回列表。"""
+    return [float(item) for item in str(text).split(",") if item.strip()]
+
+
+@merge_params(casters={"hydro_names": "list_keep", "var_names": "list_keep", "weights": _float_list})
 def process(
     *,
     refl_path: str = None,

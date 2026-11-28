@@ -37,18 +37,17 @@ def test_cli_help():
     )
     assert r.returncode == 0, r.stderr
     out = r.stdout + r.stderr
-    assert "time-inputs" in out or "time-input" in out
-    assert "is-multi" in out
+    assert "key=value" in out
 
 
 def test_import_mait_3h_process():
-    from mait_3h import process, RunProcess
+    from multi_rain_mait03_blending.src.mait_3h import process, RunProcess
     assert callable(process)
     assert RunProcess is not None
 
 
 def test_import_plugins():
-    from mait_3_plugin import (
+    from multi_rain_mait03_blending.src.mait_3_plugin import (
         AnalysisTsWeightProcess,
         StationDataInterp2GridDataProcess,
         DataFlgProcess,

@@ -6,7 +6,7 @@
 # @Software: PyCharm
 import numpy as np
 import xarray as xr
-from utils.data_proc import clear_to_num_less_than_grd
+from frequency_matching_rain24.src.utils.data_proc import clear_to_num_less_than_grd
 
 class similarity:
 

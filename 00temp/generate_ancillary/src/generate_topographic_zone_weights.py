@@ -30,7 +30,7 @@ from numpy import ndarray
 from numpy.ma.core import MaskedArray
 
 from generate_ancillary.src.generate_ancillary import GenerateOrographyBandAncils
-from generate_ancillary.src.util_plugin import band_weights, make_mask_griddata
+from generate_ancillary.src.generate_ancillary_util_plugin import band_weights, make_mask_griddata
 from generate_ancillary.utils.base_plugin import BasePlugin
 
 __all__ = ["GenerateTopographicZoneWeights"]

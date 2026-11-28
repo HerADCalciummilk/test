@@ -8,8 +8,8 @@ from shutil import copyfile
 import numpy  as np
 import pandas as pd
 from multiprocessing import Pool, cpu_count
-import core.Module_Global_Variable as MGV
-import core.Module_MyFunction      as MMyfun
+import orographic_nwp_3d_downscaling.src.core.Module_Global_Variable as MGV
+import orographic_nwp_3d_downscaling.src.core.Module_MyFunction as MMyfun
 
 class Class_5Forecast(object):
 

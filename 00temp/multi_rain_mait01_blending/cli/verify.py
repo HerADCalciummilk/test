@@ -4,8 +4,7 @@ MAIT 1 小时预报检验脚本。
 
 命令行
 ------
-- 模块入口：``python -m cli verify ts --h5-file=...``（项目根目录）
-- 直接运行：``python -m cli.verify ts --h5-file=...``
+- 模块入口：``python -m cli.verify ts --h5-file=...``（项目根目录；clize 风格 ``--kebab-case``，不走 ``python -m cli`` 的 key=value）
 """
 import importlib.util
 import sys

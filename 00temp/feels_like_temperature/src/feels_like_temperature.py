@@ -33,7 +33,7 @@ from feels_like_temperature.utils.utils import (
     convert_units,
     rebuild_to_meb_griddata,
 )
-from feels_like_temperature.src.util_plugin import (
+from feels_like_temperature.src.feels_like_temperature_util_plugin import (
     apparent_temperature as _calculate_apparent_temperature,
     feels_like_blend as _feels_like_temperature,
     wind_chill_celsius,

@@ -22,6 +22,14 @@ def _centers(text: str):
     return [item.strip() for item in str(text).split(",") if item.strip()]
 
 
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
 @merge_params(sections=("cli", "grid", "batch", "single"), anchor=__file__)
 def process(
     module: str = None,
@@ -53,7 +61,7 @@ def process(
         "resampling": resampling,
     }
     if module_name == "single":
-        from fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
+        from fy4b_argi_l1_decoder.src.fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
 
         cfg = resolve_single(
             input_hdf=input_hdf,
@@ -83,7 +91,7 @@ def process(
         **grid,
     )
     # 批量：按时段扫描 HDF，再逐文件调用通道解码
-    from fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
+    from fy4b_argi_l1_decoder.src.fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
 
     return FY4BatchLatLonChannelPlugin(
         input_root=cfg["input_root"],

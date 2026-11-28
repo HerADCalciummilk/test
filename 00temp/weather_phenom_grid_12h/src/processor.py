@@ -15,7 +15,7 @@ import logging
 
 import numpy as np
 
-from resource.data_schema import get_segment_fh
+from weather_phenom_grid_12h.resource.data_schema import get_segment_fh
 from .utils.output import save_nc, print_stats
 from .weather_phenom_grid_12h_plugin import WeatherPhenomGrid12hPlugin
 
@@ -82,7 +82,7 @@ def run_segment(data_dict: dict, shape, lat_arr: np.ndarray, lon_arr: np.ndarray
 #  独立测试：使用随机内存数据验证纯计算流程（不涉及任何文件I/O读取）
 # ==============================================================================
 if __name__ == "__main__":
-    from resource.data_schema import VARS_240H, VARS_72H
+    from weather_phenom_grid_12h.resource.data_schema import VARS_240H, VARS_72H
 
     shape = (5, 6)
     data_dict = {v: np.random.rand(4, *shape).astype(np.float32) * 10

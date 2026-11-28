@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/conv_strat_raut_main.py --refl-path PATH [--output-path PATH]
-    python -m cli.conv_strat_raut_main --refl-path PATH
+    python -m cli conv_strat_raut refl_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.conv_strat_raut_main import ConvStratRautMainCli
-    ConvStratRautMainCli.call(refl_path="PATH")
+    from cli.conv_strat_raut_cli import process
+    process(refl_path="PATH")
 """
 
 from __future__ import annotations

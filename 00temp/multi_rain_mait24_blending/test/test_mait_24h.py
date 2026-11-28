@@ -14,7 +14,7 @@ for _p in reversed(_ordered):
 
 import pandas as pd
 
-import mait_24h
+import multi_rain_mait24_blending.src.mait_24h as mait_24h
 
 """
 10种网格预报

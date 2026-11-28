@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from emos_core import ApplyEMOS, EstimateCoefficientsForEnsembleCalibration
-from emos_xr_utils import (
+from emos_probability_calibration.src.emos_core import ApplyEMOS, EstimateCoefficientsForEnsembleCalibration
+from emos_probability_calibration.src.emos_xr_utils import (
     REALIZATION_DIM,
     SPOT_DIM,
     TIME_DIM,

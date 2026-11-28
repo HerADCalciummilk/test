@@ -15,12 +15,20 @@ for _p in (_ROOT_DIR, _SRC_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from frequency_matching_rain24_plugin import Lagrangian
-from interpolation import mesh_val
-from utils.cressman_extrap_reprocess import LagrangianAligned, cressman_project_innov
-from utils.logger import logger
-from utils.config import expansion, his_day, his_year, smooth_num
-from utils.data_proc import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.frequency_matching_rain24_plugin import Lagrangian
+from frequency_matching_rain24.src.interpolation import mesh_val
+from frequency_matching_rain24.src.utils.cressman_extrap_reprocess import LagrangianAligned, cressman_project_innov
+from frequency_matching_rain24.src.utils.logger import logger
+from frequency_matching_rain24.src.utils.config import expansion, his_day, his_year, smooth_num
+from frequency_matching_rain24.src.utils.data_proc import (
     GetNumDown,
     GetNumUp,
     clear_to_num_greater_than,

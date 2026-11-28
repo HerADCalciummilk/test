@@ -13,9 +13,9 @@ from typing import Any
 
 from utils.base_plugin import PostProcessingPlugin
 
-from interp_gs_cubic_plugin import InterpGsCubic
-from interp_gs_linear_plugin import InterpGsLinear
-from interp_gs_nearest_plugin import InterpGsNearest
+from interpolation_grid_station.src.interp_gs_cubic_plugin import InterpGsCubic
+from interpolation_grid_station.src.interp_gs_linear_plugin import InterpGsLinear
+from interpolation_grid_station.src.interp_gs_nearest_plugin import InterpGsNearest
 
 _LINEAR_COORDS = ("xy", "xyz", "xydt")
 

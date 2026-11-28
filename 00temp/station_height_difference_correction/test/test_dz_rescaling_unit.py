@@ -9,7 +9,7 @@ import pytest
 from numpy.polynomial.polynomial import polyfit
 
 from station_height_difference_correction import ApplyDzRescaling, EstimateDzRescaling
-from station_height_difference_correction.src.utils._sta import (
+from station_height_difference_correction.src.station_height_difference_correction_util_plugin import (
     filter_matching_stations,
     get_neighbour_finding_method_name,
     require_columns,

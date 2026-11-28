@@ -12,7 +12,7 @@ if str(_REPO) not in sys.path:
 import inspect  # noqa: E402
 
 from cli.wind_fft_blending_cli import process  # noqa: E402
-from utils.util_env import (  # noqa: E402
+from wind_fft_blending.src.utils.util_env import (  # noqa: E402
     clear_ini_cache,
     get_algo_constants,
     get_run_defaults,

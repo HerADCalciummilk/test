@@ -13,7 +13,7 @@ from cartopy.crs import Geocentric, Geodetic
 from numpy import ndarray
 from scipy.spatial.ckdtree import cKDTree as KDTree
 
-from utils.grid import similar_surface_classify
+from interpolation_grid_grid.src.utils.grid import similar_surface_classify
 
 # An optimal distance scaling power was found through minimising regridding RMSE
 # using inverse distance weighting on a collection of sample surface temperature grids

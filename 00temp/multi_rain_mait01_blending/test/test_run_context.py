@@ -13,9 +13,9 @@ for _p in _ordered:
 for _p in reversed(_ordered):
     sys.path.insert(0, _p)
 
-from utils.util_context import RunContext, build_run_context
-from mait_1_plugin_util import _analysis_background_ini
-from utils.util_env import get_resolved_paths
+from multi_rain_mait01_blending.src.utils.util_context import RunContext, build_run_context
+from multi_rain_mait01_blending.src.mait_1_plugin_util import _analysis_background_ini
+from multi_rain_mait01_blending.src.utils.util_env import get_resolved_paths
 
 
 def test_build_run_context_assembles_layers():

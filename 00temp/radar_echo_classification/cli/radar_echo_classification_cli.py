@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/steiner_conv_strat_main.py --refl-path PATH [--output-path PATH]
-    python -m cli.steiner_conv_strat_main --refl-path PATH
+    python -m cli refl_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.steiner_conv_strat_main import SteinerConvStratMainCli
-    SteinerConvStratMainCli.call(refl_path="PATH")
+    from cli.radar_echo_classification_cli import process
+    process(refl_path="PATH")
 """
 
 from __future__ import annotations

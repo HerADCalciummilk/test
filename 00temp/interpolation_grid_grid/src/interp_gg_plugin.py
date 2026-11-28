@@ -15,10 +15,10 @@ from typing import Any, Optional
 
 from utils.base_plugin import PostProcessingPlugin
 
-from interp_gg_conservative_plugin import InterpGgConservative
-from interp_gg_cubic_plugin import InterpGgCubic
-from interp_gg_linear_plugin import InterpGgLinear
-from interp_gg_nearest_plugin import InterpGgNearest
+from interpolation_grid_grid.src.interp_gg_conservative_plugin import InterpGgConservative
+from interpolation_grid_grid.src.interp_gg_cubic_plugin import InterpGgCubic
+from interpolation_grid_grid.src.interp_gg_linear_plugin import InterpGgLinear
+from interpolation_grid_grid.src.interp_gg_nearest_plugin import InterpGgNearest
 
 
 def _as_bool(value: Any, default: bool = False) -> bool:

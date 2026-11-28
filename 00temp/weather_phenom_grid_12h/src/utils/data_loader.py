@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 
-from resource.data_schema import VARS_240H, VARS_72H, MAX_FORECAST_HOUR_72, get_segment_fh
-from resource.config import get_nc_path_fmt, str_to_datetime
+from weather_phenom_grid_12h.resource.data_schema import VARS_240H, VARS_72H, MAX_FORECAST_HOUR_72, get_segment_fh
+from weather_phenom_grid_12h.resource.config import get_nc_path_fmt, str_to_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +224,7 @@ if __name__ == "__main__":
     print("\n[TEST 1] get_path 路径生成")
     try:
         from meteva.base import get_path
-        from resource.config import get_nc_path_fmt, str_to_datetime
+        from weather_phenom_grid_12h.resource.config import get_nc_path_fmt, str_to_datetime
         init_dt = str_to_datetime("2026030100")
         for var, fh in [("R03", 3), ("FOG", 6), ("TCC", 240)]:
             p = get_path(get_nc_path_fmt(var), init_dt, dt=fh)
@@ -253,7 +253,7 @@ if __name__ == "__main__":
     # TEST 3: load_segment seg=1（全在72h内）
     print("\n[TEST 3] load_segment seg=1")
     try:
-        from resource.data_schema import VARS_240H, VARS_72H
+        from weather_phenom_grid_12h.resource.data_schema import VARS_240H, VARS_72H
         S = (4, 5)
         def _mk(path, value_name=None, **kw): return make_da(S)
         with patch("meteva.base.get_path", return_value="/f.nc"), \
@@ -269,7 +269,7 @@ if __name__ == "__main__":
     # TEST 4: load_segment seg=7（72h变量超时效 → 填零）
     print("\n[TEST 4] load_segment seg=7 超72h填零")
     try:
-        from resource.data_schema import VARS_72H
+        from weather_phenom_grid_12h.resource.data_schema import VARS_72H
         S = (4, 5)
         def _mk2(path, value_name=None, **kw): return make_da(S)
         with patch("meteva.base.get_path", return_value="/f.nc"), \

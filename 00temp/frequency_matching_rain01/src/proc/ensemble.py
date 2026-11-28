@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from utils.types import GridData
+from frequency_matching_rain01.src.utils.types import GridData
 
 
 class Ensemble:

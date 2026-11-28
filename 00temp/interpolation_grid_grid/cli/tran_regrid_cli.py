@@ -30,6 +30,14 @@ import meteva_base as meb
 from utils.merge_params import merge_params
 
 
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
 @merge_params()
 def process(
     input_path: str = None,
@@ -47,7 +55,7 @@ def process(
     考虑海陆掩码时，地表类型不匹配的源点不参与目标点插值。
     ``config`` 只占位：本命令不另读 ini。
     """
-    from interp_gg_landsea_plugin import InterpGgLandSea
+    from interpolation_grid_grid.src.interp_gg_landsea_plugin import InterpGgLandSea
 
     _ = config
     if not input_path or not target_grid_path:

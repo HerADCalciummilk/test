@@ -6,8 +6,16 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from interpolation import bilinear_interp, mesh_val
-from utils.config import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.interpolation import bilinear_interp, mesh_val
+from frequency_matching_rain24.src.utils.config import (
     fact_level,
     fact_level1,
     inter_dis,
@@ -16,7 +24,7 @@ from utils.config import (
     smooth_num,
     sum_similar_threshold,
 )
-from utils.data_proc import (
+from frequency_matching_rain24.src.utils.data_proc import (
     MultiValFormNewGridData,
     StandardizeByMaxMin,
     clear_to_num_greater_than,
@@ -27,7 +35,7 @@ from utils.data_proc import (
     smooth9,
     subtilize_grd,
 )
-from utils.logger import logger
+from frequency_matching_rain24.src.utils.logger import logger
 
 # 估 UV / 原版外推用本包 cal_optical_flow（与 optical_flow_nowcast 的
 # Lagrangian / OpticalFlow 数值一致），本包独立，不依赖 optical_flow_nowcast。
@@ -38,7 +46,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 if os.path.isdir(_SG_SRC) and _SG_SRC not in sys.path:
     sys.path.append(_SG_SRC)
-from cal_optical_flow import Lagrangian, OpticalFlow  # noqa: E402
+from frequency_matching_rain24.src.cal_optical_flow import Lagrangian, OpticalFlow  # noqa: E402
 from interp_sg_plugin import InterpSg  # noqa: E402
 del _HERE, _SG_SRC
 

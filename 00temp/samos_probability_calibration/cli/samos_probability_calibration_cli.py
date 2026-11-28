@@ -4,13 +4,16 @@
 
 在本包目录执行::
 
-    python -m cli samos --historic-forecast-path PATH --truth-path PATH
-    python cli/run_samos.py --historic-forecast-path PATH --truth-path PATH
+    python -m cli historic_forecast_path=PATH truth_path=PATH
+    python -m cli historic_forecast_path=PATH truth_path=PATH static_paths=a.nc,b.nc thresholds=280,285
 
 Python::
 
-    from cli.run_samos import RunSamosCli
-    RunSamosCli.call(historic_forecast_path="PATH", truth_path="PATH")
+    from cli.samos_probability_calibration_cli import process
+    process(historic_forecast_path="PATH", truth_path="PATH")
+
+``static_paths`` / ``gam_features`` / ``thresholds`` / ``percentiles`` 在命令行用逗号
+分隔多个值，由装饰器的 ``casters`` 转成列表；Python 调用直接传列表。
 
 数据约定
 --------
@@ -124,7 +127,7 @@ def _apply_slice(hf):
 
 
 def _percentile_forecast(fc) -> xr.DataArray:
-    from emos_grid import normalize_grid_input
+    from emos_probability_calibration.src.emos_grid import normalize_grid_input
 
     if isinstance(fc, pd.DataFrame):
         fc = normalize_grid_input(fc)
@@ -180,7 +183,27 @@ def _infer_gam_features(
     return features
 
 
-@merge_params()
+def _float_list(text) -> List[float]:
+    """命令行逗号串转浮点列表；单个值也返回列表。"""
+    return [float(item) for item in str(text).split(",") if item.strip()]
+
+
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+@merge_params(
+    casters={
+        "static_paths": "list_keep",
+        "gam_features": "list_keep",
+        "thresholds": _float_list,
+        "percentiles": _float_list,
+    }
+)
 def process(
     historic_forecast_path: str,
     truth_path: str,
@@ -229,9 +252,9 @@ def process(
     dict
         ``coefficients`` / ``ensemble`` / ``probability`` / ``percentiles``。
     """
-    from emos_calibration import create_prob_template
-    from gam_calibration import train_gams
-    from samos_calibration import apply_samos, train_samos
+    from emos_probability_calibration.src.emos_calibration import create_prob_template
+    from samos_probability_calibration.src.gam_calibration import train_gams
+    from samos_probability_calibration.src.samos_calibration import apply_samos, train_samos
 
     hf = _read_field(historic_forecast_path)
     truth = _read_field(truth_path)

@@ -9,7 +9,7 @@
     from runner import process
     process(grid_path=..., sta_path=..., output_path=...)
 
-    python -m cli --grid=... --sta=... --output=...
+    python -m cli grid_path=... sta_path=... output_path=...
     python src/runner.py
 """
 from __future__ import annotations
@@ -25,8 +25,7 @@ def _bootstrap_paths():
     for p in (str(_root), str(_src)):
         while p in sys.path:
             sys.path.remove(p)
-    for p in reversed((str(_root), str(_src))):
-        sys.path.insert(0, p)
+    sys.path.insert(0, str(_root))
 
 
 _bootstrap_paths()

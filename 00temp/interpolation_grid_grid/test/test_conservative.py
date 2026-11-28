@@ -7,13 +7,14 @@ import pytest
 import meteva_base as meb
 
 from helpers import make_meb6d, to_compare_array
-from interp_gg_conservative_plugin import InterpGgConservative
-from utils.area_weighted import (
+from interpolation_grid_grid.src.interp_gg_conservative_plugin import InterpGgConservative
+from interpolation_grid_grid.src.interp_gg_plugin import InterpGg
+from interpolation_grid_grid.src.utils.area_weighted import (
     apply_area_weighted,
     build_area_weighted_weights,
     contiguous_bounds_1d,
 )
-from cli.interpolation_grid_grid_cli import _normalize_method, process
+from cli.interpolation_grid_grid_cli import process
 
 
 def _rect_src(n: int = 10, v: float = 5.0):
@@ -80,11 +81,11 @@ def test_nan_source_mdtol():
 
 
 def test_resolve_method_conservative():
-    assert _normalize_method("conservative") == "conservative"
+    assert InterpGg._normalize_method("conservative") == "conservative"
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("area_weighted")
+        InterpGg._normalize_method("area_weighted")
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("interp_gg_conservative")
+        InterpGg._normalize_method("interp_gg_conservative")
 
 
 def test_mdtol_out_of_range():

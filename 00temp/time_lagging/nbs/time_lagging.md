@@ -39,13 +39,13 @@ IMPROVER 用 iris 的 realization、forecast reference time 和 forecast period�
 在本仓库根目录执行。默认使用 `time_lagging/testdata` 中 00 时和 06 时两份格点，二者的有效时间都是当日 12 时：
 
 ```text
-python -m time_lagging --output time_lagging_ensemble.nc
+python -m time_lagging output=time_lagging_ensemble.nc
 ```
 
 站点示例：
 
 ```text
-python -m time_lagging --inputs time_lagging/testdata/cycle_00.csv time_lagging/testdata/cycle_06.csv --output time_lagging_ensemble.csv
+python -m time_lagging inputs=time_lagging/testdata/cycle_00.csv,time_lagging/testdata/cycle_06.csv output=time_lagging_ensemble.csv
 ```
 
 `python -m time_lagging.cli` 与 `python -m time_lagging` 使用同一入口。

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """util_env 与 qpf_fm.ini 路径解析测试。"""
-from utils.util_env import get_resolved_paths
-from utils.util_paths import repo_root
+from frequency_matching_rain01.src.utils.util_env import get_resolved_paths
+from frequency_matching_rain01.src.utils.util_paths import repo_root
 
 
 def test_call_override_replaces_path_then_clears(tmp_path):
-    from utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides
+    from frequency_matching_rain01.src.utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides
 
     target = tmp_path / "custom_sta.info"
     before = get_resolved_paths()["station_info"]

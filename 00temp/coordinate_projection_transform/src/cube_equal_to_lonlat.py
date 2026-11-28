@@ -15,7 +15,15 @@ if _bp_root not in _bp_sys.path:
 from utils.base_plugin import BasePlugin
 from improver.utilities.cube_checker import check_for_x_and_y_axes
 
-from utils.cpt_utils import build_target_cube_shell, make_lonlat_coords
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from coordinate_projection_transform.src.utils.cpt_utils import build_target_cube_shell, make_lonlat_coords
 
 
 class CubeEqualToLonlat(BasePlugin):

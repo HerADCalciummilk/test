@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from utils.types import GridData, ScatterData
+from frequency_matching_rain01.src.utils.types import GridData, ScatterData
 
 
 class SpatialAnalysis:

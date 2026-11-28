@@ -12,7 +12,7 @@ for _p in (str(_ROOT), str(_SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from pre_fcst_tch_realtime import (
+from multi_rain_TCH_blending.src.pre_fcst_tch_realtime import (
     build_title,
     detect_grid_format,
     model_grid_path,
@@ -20,8 +20,8 @@ from pre_fcst_tch_realtime import (
     normalize_ipt_type,
     select_initial_time,
 )
-from tch_weight_plugin import TchWeightPlugin
-from utils.util_env import resolve_process_args, set_main_ini
+from multi_rain_TCH_blending.src.tch_weight_plugin import TchWeightPlugin
+from multi_rain_TCH_blending.src.utils.util_env import resolve_process_args, set_main_ini
 
 
 def test_weight_inverse_to_error():

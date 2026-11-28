@@ -6,20 +6,21 @@
 
 在本包目录执行::
 
-    python cli/ens_nbhood_land_and_sea.py --input-data-path PATH --mask-path PATH --radii 20000
-    python -m cli.ens_nbhood_land_and_sea --input-data-path PATH --mask-path PATH --radii 20000
+    python -m cli ens_nbhood_land_and_sea input_data_path=PATH mask_path=PATH radii=20000
 
 Python::
 
-    from cli.ens_nbhood_land_and_sea import EnsNbhoodLandAndSeaCli
-    EnsNbhoodLandAndSeaCli.call(input_data_path="PATH", mask_path="PATH", radii=[20000])
+    from cli.ens_nbhood_land_and_sea_cli import process
+    process(input_data_path="PATH", mask_path="PATH", radii=[20000])
+
+``radii`` 有多个半径时，命令行用逗号分隔，如 ``radii=10000,20000``。
 """
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Optional
 
 import numpy as np
 import xarray as xr
@@ -60,12 +61,12 @@ def _as_number_list(value, kind):
 def process(
     input_data_path: str,
     mask_path: str,
-    radii: Sequence[float],
+    radii: list[float],
     weights_path: Optional[str] = None,
     output_path: Optional[str] = None,
     *,
     neighbourhood_shape: str = "square",
-    lead_times: Optional[Sequence[int]] = None,
+    lead_times: Optional[list[int]] = None,
     area_sum: bool = False, config=None) -> xr.DataArray:
     """执行陆地/海洋分区邻域处理并合并输出。
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from mait_3_plugin_util import _user_time_to_job_time, _analysis_time1
+from multi_rain_mait03_blending.src.mait_3_plugin_util import _user_time_to_job_time, _analysis_time1
 import datetime
 
 

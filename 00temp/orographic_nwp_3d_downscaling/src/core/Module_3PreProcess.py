@@ -14,8 +14,8 @@ import numpy  as np
 import pandas as pd
 from scipy import interpolate
 from multiprocessing import Pool
-import core.Module_MyFunction as MMyfun
-import core.Module_Diagnosis as MDiag
+import orographic_nwp_3d_downscaling.src.core.Module_MyFunction as MMyfun
+import orographic_nwp_3d_downscaling.src.core.Module_Diagnosis as MDiag
 
 class Class_3PreProcess(object):
 

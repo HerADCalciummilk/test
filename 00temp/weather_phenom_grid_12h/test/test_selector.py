@@ -9,8 +9,8 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np
-from src.selector import select, SORTED_CODES, CODE_TO_IDX, N_CODES
-from resource.weather_config import WEATHER_INFLUENCE_LEVEL
+from weather_phenom_grid_12h.src.selector import select, SORTED_CODES, CODE_TO_IDX, N_CODES
+from weather_phenom_grid_12h.resource.weather_config import WEATHER_INFLUENCE_LEVEL
 
 # 统一网格
 N_STEPS, NLAT, NLON = 4, 3, 4

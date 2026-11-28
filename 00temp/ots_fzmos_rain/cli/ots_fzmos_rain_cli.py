@@ -29,12 +29,20 @@ for _p in (_ROOT_DIR, _SRC_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _util_plugin import LEAD_HOURS
-from ots_fzmos_rain_plugin import OtsForecastPlugin, OtsThresholdPlugin
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from ots_fzmos_rain.src.ots_fzmos_rain_util_plugin import LEAD_HOURS
+from ots_fzmos_rain.src.ots_fzmos_rain_plugin import OtsForecastPlugin, OtsThresholdPlugin
 from utils.merge_params import merge_params
-from utils.ots_io import read_input_data, read_thresholds, write_thresholds
-from utils.product_io import expand_forecast_path, load_rain12, write_product
-from utils.task_args import resolve_forecast_args, resolve_threshold_args
+from ots_fzmos_rain.src.utils.ots_io import read_input_data, read_thresholds, write_thresholds
+from ots_fzmos_rain.src.utils.product_io import expand_forecast_path, load_rain12, write_product
+from ots_fzmos_rain.src.utils.task_args import resolve_forecast_args, resolve_threshold_args
 
 _ROOT = Path(_ROOT_DIR)
 

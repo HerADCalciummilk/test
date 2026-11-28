@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/polar_volume_main.py --radar-path PATH --field-name velocity [--output-path PATH]
-    python -m cli.polar_volume_main --radar-path PATH --field-name velocity
+    python -m cli polar_volume radar_path=PATH field_name=velocity [output_path=PATH]
 
 Python::
 
-    from cli.polar_volume_main import PolarVolumeMainCli
-    PolarVolumeMainCli.call(radar_path="PATH", field_name="velocity")
+    from cli.polar_volume_cli import process
+    process(radar_path="PATH", field_name="velocity")
 """
 
 from __future__ import annotations
@@ -344,7 +343,7 @@ def read_polar_volume(
     return volume.transpose(*POLAR_VOLUME_DIMS)
 
 
-@merge_params()
+@merge_params(casters={"nyquist_velocity": "float_list"})
 def process(
     radar_path: str,
     field_name: str,

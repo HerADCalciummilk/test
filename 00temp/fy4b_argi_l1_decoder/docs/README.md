@@ -35,14 +35,14 @@ lon
 在本包目录下执行 `python -m cli`。没写的参数先读 `resource/fy4.ini`，再没有则用预设。
 
 ```bash
-python -m cli --module batch --input-root /mnt/data_229/SatelliteData/fy4b_l1 --output-root /mnt/data_229/SatelliteData/fy4b_channel_latlon --start-time 2023010406 --end-time 2023010423
-python -m cli --module single --input-hdf D:/testdata/FY4/input.HDF --output-dir D:/testdata/FY4/channel_data/case_name
+python -m cli module=batch input_root=/mnt/data_229/SatelliteData/fy4b_l1 output_root=/mnt/data_229/SatelliteData/fy4b_channel_latlon start_time=2023010406 end_time=2023010423
+python -m cli module=single input_hdf=D:/testdata/FY4/input.HDF output_dir=D:/testdata/FY4/channel_data/case_name
 ```
 
 ## Batch Plugin Usage
 
 ```python
-from fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
+from fy4b_argi_l1_decoder.src.fy4_batch_latlon_channel_plugin import FY4BatchLatLonChannelPlugin
 
 plugin = FY4BatchLatLonChannelPlugin(
     input_root="/mnt/data_229/SatelliteData/fy4b_l1",
@@ -77,7 +77,7 @@ The batch plugin scans existing HDF files and skips missing dates/times automati
 ## Single File Plugin Usage
 
 ```python
-from fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
+from fy4b_argi_l1_decoder.src.fy4_latlon_channel_plugin import FY4LatLonChannelPlugin
 
 plugin = FY4LatLonChannelPlugin(
     resolution=0.04,

@@ -36,9 +36,16 @@ _bootstrap_paths()
 
 from utils.merge_params import merge_params
 
-_METHODS = ("idw", "gaussian", "kriging", "cressman")
 _KRIGING_MODELS = ("spherical", "exponential", "gaussian")
 
+
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
 
 @merge_params()
 def process(
@@ -88,9 +95,9 @@ def process(
       ``method=cressman`` 且 ``reprocess=true`` 时生效；其余情况被忽略。
     """
     import meteva_base as meb
-    from interp_sg_plugin import InterpSg
+    from interpolation_station_grid.src.interp_sg_plugin import InterpSg
 
-    name = _normalize_method(method)
+    name = InterpSg._normalize_method(method)
     do_reprocess = _as_bool(reprocess)
 
     sta_path = _abs(sta)
@@ -203,13 +210,6 @@ def process(
         print("写出 →", out_path)
     print(result)
     return result
-
-
-def _normalize_method(method) -> str:
-    name = str(method or "").strip().lower()
-    if name not in _METHODS:
-        raise ValueError("method 未指定或无效，可选 idw、gaussian、kriging、cressman")
-    return name
 
 
 def _as_bool(value) -> bool:

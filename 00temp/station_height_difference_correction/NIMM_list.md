@@ -6,18 +6,18 @@
 
 | 算法种类 | 算法名称 | 算法功能 | 整理时间 | 贡献人 | CLI 入口 |
 | --- | --- | --- | --- | --- | --- |
-| 单模式订正 | **station_height_difference_correction** | 基于站点高差估计并应用订正因子，减弱高度差引起的预报系统性偏差 | 2026-08-05 | 郭云谦、王亭波 | `cli/dsc_estimate_dz_rescaling.py`、`cli/dsc_apply_dz_rescaling.py` |
+| 单模式订正 | **station_height_difference_correction** | 基于站点高差估计并应用订正因子，减弱高度差引起的预报系统性偏差 | 2026-08-05 | 郭云谦、王亭波 | `cli/station_height_difference_correction_cli.py`、`cli/apply_cli.py` |
 
 ## station_height_difference_correction 目录明细
 
 | 类别 | 路径 | 内容 |
 | --- | --- | --- |
 | 核心算法 | `src/dz_rescaling.py` | `EstimateDzRescaling`、`ApplyDzRescaling` |
-| 模块工具 | `src/utils/_sta.py` | 站点表列校验与对齐 |
+| 模块工具 | `src/station_height_difference_correction_util_plugin.py` | 站点表列校验与对齐 |
 | 插件基类 | `utils/base_plugin.py` | BasePlugin / PostProcessingPlugin 本地提供 |
-| CLI | `cli/dsc_estimate_dz_rescaling.py`、`cli/dsc_apply_dz_rescaling.py` | 文件式示例入口 |
-| 文档 | `docs/dz_rescaling.md`、`docs/station_height_difference_correction.md` | 算法说明 |
-| notebook | `nbs/dz_rescaling_validation.ipynb` | 示例与验证 |
+| CLI | `cli/station_height_difference_correction_cli.py`、`cli/apply_cli.py` | 文件式示例入口 |
+| 文档 | `docs/station_height_difference_correction.md`、`docs/station_height_difference_correction_overview.md` | 算法说明 |
+| notebook | `nbs/station_height_difference_correction.ipynb` | 示例与验证 |
 | 测试 | `test/` | 单元与 CLI 冒烟 |
 | 整理日志 | `00log/station_height_difference_correction_整理_20260731.log` | 整理过程记录 |
 

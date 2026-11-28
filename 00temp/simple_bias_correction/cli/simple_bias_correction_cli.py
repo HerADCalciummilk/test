@@ -9,17 +9,19 @@
 
 在本包目录执行::
 
-    python -m cli.prb_bias_correction --forecast-path fcst.nc --bias-paths bias.nc --output-path corrected.nc
-    python cli/prb_bias_correction.py --forecast-path fcst.nc --bias-paths bias.nc --output-path corrected.nc
+    python -m cli apply-bias forecast_path=fcst.nc bias_paths=bias.nc output_path=corrected.nc
 
 Python::
 
-    from cli.prb_bias_correction import PrbBiasCorrectionCli
-    PrbBiasCorrectionCli.call(
+    from cli.simple_bias_correction_cli import process
+    process(
         forecast_path="fcst.nc",
         bias_paths=["bias.nc"],
         output_path="corrected.nc",
     )
+
+``bias_paths`` 在命令行用逗号分隔多个文件（``bias_paths=a.nc,b.nc``），
+由装饰器的 ``casters`` 转成列表。
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ _bootstrap_paths()
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"bias_paths": "list_keep"})
 def process(
     forecast_path: Union[str, Path],
     bias_paths: Optional[Union[str, Path, Sequence[Union[str, Path]]]] = None,

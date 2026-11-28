@@ -10,7 +10,7 @@
 """
 import numpy as np
 
-from resource.weather_config import WEATHER_CODE_NAME, LOGIC_CODE_RELATION, WEATHER_INFLUENCE_LEVEL
+from weather_phenom_grid_12h.resource.weather_config import WEATHER_CODE_NAME, LOGIC_CODE_RELATION, WEATHER_INFLUENCE_LEVEL
 
 # 构建索引→整数电码值查找表
 _SORTED_CODES = sorted(WEATHER_INFLUENCE_LEVEL.keys(), key=lambda c: WEATHER_INFLUENCE_LEVEL[c])
@@ -73,7 +73,7 @@ def decode(code_int: int) -> dict:
 # python -m src.encoder
 # ──────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    from resource.weather_config import STANDARD_EXAMPLES
+    from weather_phenom_grid_12h.resource.weather_config import STANDARD_EXAMPLES
     print("=== 编码/解码验证（标准示例）===")
     for ex in STANDARD_EXAMPLES:
         result = decode(int(ex["电码"]))

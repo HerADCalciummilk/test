@@ -18,7 +18,7 @@ import logging
 from multiprocessing import Pool
 # from nimm import PostProcessingPlugin
 
-from utils.util_context import RunContext
+from multi_rain_mait01_blending.src.utils.util_context import RunContext
 
 from PIL import Image
 

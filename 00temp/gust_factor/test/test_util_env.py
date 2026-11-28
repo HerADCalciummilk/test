@@ -2,7 +2,7 @@
 """util_env 路径与参数解析。"""
 from pathlib import Path
 
-from utils.util_env import get_repo_root, get_resolved_paths, get_run_params
+from gust_factor.src.utils.util_env import get_repo_root, get_resolved_paths, get_run_params
 
 
 def test_repo_root_is_package_root():

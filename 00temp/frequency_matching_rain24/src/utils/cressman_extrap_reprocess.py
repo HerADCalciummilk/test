@@ -72,6 +72,14 @@ def cressman_project_innov(
     ).process(sta, background=grd)
 
 
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[3])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
 def _import_optical_flow_src():
     """从 optical_flow_nowcast 导入 ``src`` 包中的外推与 LSQR 光流。
 
@@ -88,8 +96,8 @@ def _import_optical_flow_src():
         while _OF_ROOT in sys.path:
             sys.path.remove(_OF_ROOT)
         sys.path.insert(0, _OF_ROOT)
-        from src.extrapolation_plugin import forecast as extrap
-        from src.lsqr_optical_flow_plugin import LsqrOpticalFlow as lsqr
+        from frequency_matching_rain24.src.extrapolation_plugin import forecast as extrap
+        from frequency_matching_rain24.src.lsqr_optical_flow_plugin import LsqrOpticalFlow as lsqr
     finally:
         sys.path[:] = path_before
         for prefix, saved in (("src", saved_src), ("utils", saved_utils)):

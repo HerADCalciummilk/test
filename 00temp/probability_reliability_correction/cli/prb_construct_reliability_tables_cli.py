@@ -8,13 +8,12 @@
 
 在本包目录执行::
 
-    python -m cli construct --forecast-path PATH --truth-path PATH
-    python cli/prb_construct_reliability_tables.py --forecast-path PATH --truth-path PATH
+    python -m cli construct forecast_path=PATH truth_path=PATH
 
 Python::
 
-    from cli.prb_construct_reliability_tables import PrbConstructReliabilityTablesCli
-    PrbConstructReliabilityTablesCli.call(forecast_path="PATH", truth_path="PATH")
+    from cli.prb_construct_reliability_tables_cli import process
+    process(forecast_path="PATH", truth_path="PATH")
 """
 from __future__ import annotations
 
@@ -42,7 +41,7 @@ import xarray as xr
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"aggregate_coords": "list_keep"})
 def process(
     forecast_path: Union[str, Path],
     truth_path: Union[str, Path],

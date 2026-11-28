@@ -25,17 +25,25 @@ for _p in (_SRC_DIR, _ROOT_DIR):
 
 import meteva.base as meb
 
-from pre_fcst_tch_realtime import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from multi_rain_TCH_blending.src.pre_fcst_tch_realtime import (
     build_title,
     clock,
     get_model_data,
     prepare_ensemble_for_tch,
     select_initial_time,
 )
-from tch_blend_plugin import TchBlendPlugin
-from tch_weight_plugin import TchWeightPlugin
+from multi_rain_TCH_blending.src.tch_blend_plugin import TchBlendPlugin
+from multi_rain_TCH_blending.src.tch_weight_plugin import TchWeightPlugin
 from utils.merge_params import merge_params
-from utils.util_env import resolve_process_args
+from multi_rain_TCH_blending.src.utils.util_env import resolve_process_args
 
 
 @merge_params()

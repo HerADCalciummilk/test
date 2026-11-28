@@ -12,7 +12,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 
 def test_calc_factor_from_test_csv(tmp_path):
     pytest.importorskip("meteva_base")
-    from gust_factor import GustFactorCalculatorPlugin, load_station_csv_dir
+    from gust_factor.src.gust_factor import GustFactorCalculatorPlugin, load_station_csv_dir
 
     csv_dir = _ROOT / "resource" / "test_data"
     if not csv_dir.is_dir() or not any(csv_dir.glob("*.csv")):
@@ -30,7 +30,7 @@ def test_calc_factor_from_test_csv(tmp_path):
 
 def test_correct_if_sample_nc(tmp_path):
     pytest.importorskip("meteva_base")
-    from gust_factor import (
+    from gust_factor.src.gust_factor import (
         GustCorrectWithFactorPlugin,
         GustFactorCalculatorPlugin,
         load_station_csv_dir,
@@ -64,7 +64,7 @@ def test_correct_if_sample_nc(tmp_path):
 
 
 def test_least_squares_degenerate():
-    from gust_factor import GustFactorCalculatorPlugin
+    from gust_factor.src.gust_factor import GustFactorCalculatorPlugin
 
     plug = GustFactorCalculatorPlugin()
     a, b = plug._least_squares_method([1.0, 1.0, 1.0], [2.0, 2.0, 2.0])

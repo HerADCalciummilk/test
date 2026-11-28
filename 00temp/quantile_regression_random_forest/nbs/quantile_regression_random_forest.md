@@ -47,15 +47,15 @@ meteva 格点由 `meteva_base.read_griddata_from_nc` 读成六维 `DataArray`，
 在本仓库根目录执行。默认读取 `quantile_regression_random_forest/testdata` 里的站点示例：
 
 ```text
-python -m quantile_regression_random_forest train --output quantile_regression_random_forest_model.pkl
-python -m quantile_regression_random_forest apply --model quantile_regression_random_forest_model.pkl --quantiles 0.1,0.5,0.9 --output quantile_regression_random_forest_calibrated.csv
+python -m quantile_regression_random_forest command=train output=quantile_regression_random_forest_model.pkl
+python -m quantile_regression_random_forest command=apply model=quantile_regression_random_forest_model.pkl quantiles=0.1,0.5,0.9 output=quantile_regression_random_forest_calibrated.csv
 ```
 
 格点示例：
 
 ```text
-python -m quantile_regression_random_forest train --forecast quantile_regression_random_forest/testdata/forecast_grid.nc --truth quantile_regression_random_forest/testdata/truth_grid.nc --feature-config quantile_regression_random_forest/testdata/feature_config_grid.json --output quantile_regression_random_forest_grid_model.pkl
-python -m quantile_regression_random_forest apply --forecast quantile_regression_random_forest/testdata/forecast_grid.nc --model quantile_regression_random_forest_grid_model.pkl --output quantile_regression_random_forest_calibrated.nc
+python -m quantile_regression_random_forest command=train forecast=quantile_regression_random_forest/testdata/forecast_grid.nc truth=quantile_regression_random_forest/testdata/truth_grid.nc feature_config=quantile_regression_random_forest/testdata/feature_config_grid.json output=quantile_regression_random_forest_grid_model.pkl
+python -m quantile_regression_random_forest command=apply forecast=quantile_regression_random_forest/testdata/forecast_grid.nc model=quantile_regression_random_forest_grid_model.pkl output=quantile_regression_random_forest_calibrated.nc
 ```
 
 `python -m quantile_regression_random_forest.cli` 与 `python -m quantile_regression_random_forest` 使用同一入口。

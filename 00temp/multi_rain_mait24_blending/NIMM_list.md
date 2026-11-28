@@ -10,7 +10,7 @@
 
 | 算法种类 | 算法代号 | 算法功能 | 更新时间 | 贡献人 | 源码与配置位置 | CLI 入口 | 仍存在问题 |
 |----------|----------|----------|----------|--------|----------------|----------|------------|
-| 短临预报 · 降水集成 | **mait_24h** / multi_rain_mait24_blending | 多模式 24 小时累积降水自适应集成（分区 TS 权重 + 历史 beta + 站点融合 + 格点插值输出 Micaps3/4）；`is_multi` 控制多进程 | 2026-07-23 | 郝书剑、赵如奇、杨宸源 | 见下表「mait_24h 目录明细」 | `python -m cli --time-inputs=...`<br>`from mait_24h import process`<br>`python src/mait_24h.py`（`__main__` 内直接传参）<br>`python -m cli verify ...` | 见下表「mait_24h 待办」 |
+| 短临预报 · 降水集成 | **mait_24h** / multi_rain_mait24_blending | 多模式 24 小时累积降水自适应集成（分区 TS 权重 + 历史 beta + 站点融合 + 格点插值输出 Micaps3/4）；`pro_count` 大于 1 时多进程 | 2026-07-23 | 郝书剑、赵如奇、杨宸源 | 见下表「mait_24h 目录明细」 | `python -m cli time_inputs=...`<br>`from mait_24h import process`<br>`python src/mait_24h.py`（`__main__` 内直接传参）<br>`python -m cli.verify ...` | 见下表「mait_24h 待办」 |
 
 ---
 
@@ -20,7 +20,7 @@
 |------|------|------|
 | 执行入口 | `src/mait_24h.py` | `process(...)` / `RunProcess` 供模块引用；`__main__` 中直接传参运行 |
 | CLI 路由 | `cli/__main__.py` | `python -m cli` 解析参数（Clize，含中文说明）→ `mait_24h.process` |
-| 检验 CLI | `cli/verify.py` | TS/HFMC 检验与出图；`python -m cli verify ...` |
+| 检验 CLI | `cli/verify.py` | TS/HFMC 检验与出图；`python -m cli.verify ...` |
 | 算法核心 | `src/mait_24_plugin.py` | TS 权重、站点→格点插值 |
 | 读数 | `src/mait_24_plugin_util.py` | 模式/实况/背景场读取 |
 | 运行上下文 | `src/utils/util_context.py` | `RunContext`、`build_run_context` |
@@ -30,7 +30,7 @@
 | 插件 | `utils/base_plugin.py`、`utils/multipro_plugin.py` | 插件基类、多进程（与 `00temp/utils` 合并） |
 | 检验辅助 | `utils/data_prepare_plugin.py` | 检验数据准备 |
 | 配置资源 | `resource/mait_24.ini`、`resource/para_24.ini`、`resource/para_24_background.ini` | 路径、模式、背景格点 |
-| 文档 | `docs/MAIT_24H_程序说明.md`、`nbs/mait_24h_说明.ipynb` | 程序说明与原理 notebook |
+| 文档 | `docs/multi_rain_mait24_blending.md`、`nbs/multi_rain_mait24_blending.ipynb` | 程序说明与原理 notebook |
 | 测试 | `test/test_run_context.py`、`test/test_mait_24h_cli_flow.py`、`test/test_mait_24h.py` | 单元测试与业务脚本 |
 | 整理日志 | `00log/mait_24h_整理_20260723.log`（本次）；`00log/mait_24h_整理_20260706.log`（前次） | 一次整理过程一份日志 |
 | 中间数据 | `00temp/mait_24h/` | 整理过程临时样本（当前为空占位） |

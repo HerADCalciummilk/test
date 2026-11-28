@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from datetime import datetime
 
-from utils.io_meb import expand_data_path, resolve_existing_path
+from frequency_matching_rain03.src.utils.io_meb import expand_data_path, resolve_existing_path
 
 
 def test_expand_data_path_10_digit_hour_and_lead():
@@ -41,7 +41,7 @@ def test_resolve_existing_path_missing_returns_none(tmp_path):
 
 
 def test_describe_task_io_finds_m4_suffix(tmp_path):
-    from frequency_matching_rain03_plugin_util import describe_task_io
+    from frequency_matching_rain03.src.frequency_matching_rain03_plugin_util import describe_task_io
 
     dt = datetime(2026, 8, 20, 0, 0)
     model_dir = tmp_path / "20260820"
@@ -56,7 +56,7 @@ def test_describe_task_io_finds_m4_suffix(tmp_path):
 
 
 def test_grid_data_reads_path_without_m4_suffix(tmp_path):
-    from utils.grid_data import GridData
+    from frequency_matching_rain03.src.utils.grid_data import GridData
 
     tokens = (
         "diamond 4 test 2026 08 20 00 00 003 "
@@ -72,7 +72,7 @@ def test_grid_data_reads_path_without_m4_suffix(tmp_path):
 def test_align_meb_grid_flips_when_inverted_vs_original(tmp_path):
     """meb 相对原版南北颠倒时，align 应翻回。"""
     import numpy as np
-    from utils.io_meb import align_meb_grid_to_original, parse_micaps4_like_original
+    from frequency_matching_rain03.src.utils.io_meb import align_meb_grid_to_original, parse_micaps4_like_original
 
     p = tmp_path / "ns.m4"
     p.write_text(
@@ -88,7 +88,7 @@ def test_align_meb_grid_flips_when_inverted_vs_original(tmp_path):
 
 def test_write_stadata_m3_via_meb(tmp_path):
     """站点写出：sta_data → meb.write_stadata_to_micaps3，再用 meb 读回。"""
-    from utils.io_meb import write_stadata_m3
+    from frequency_matching_rain03.src.utils.io_meb import write_stadata_m3
     import meteva_base as meb
 
     out = tmp_path / "out.m3"
@@ -112,7 +112,7 @@ def test_write_stadata_m3_via_meb(tmp_path):
 
 def test_write_griddata_m4_via_meb(tmp_path):
     """格点写出：grid_data → meb.write_griddata_to_micaps4，网格信息来自 grd。"""
-    from utils.grid_data import GridData
+    from frequency_matching_rain03.src.utils.grid_data import GridData
     import meteva_base as meb
 
     gd = GridData(2, 2, 110.0, 30.0, 1.0, 1.0)

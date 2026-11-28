@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from utils.util_paths import REPO_ROOT, expand_repo_path
+from frequency_matching_rain03.src.utils.util_paths import REPO_ROOT, expand_repo_path
 
 _MAIN_INI_REL = Path("resource") / "conf.ini"
 _RAW_INI_CACHE: dict | None = None

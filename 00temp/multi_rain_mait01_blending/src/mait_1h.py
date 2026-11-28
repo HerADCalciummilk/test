@@ -15,7 +15,7 @@
 --------
 - 模块调用：``from mait_1h import process`` → ``process(time_inputs=[...], ...)``
 - 直接运行：``python src/mait_1h.py``（在 ``__main__`` 中改传参）
-- 命令行：``python -m cli --time-inputs=...``（项目根目录）
+- 命令行：``python -m cli time_inputs=...``（项目根目录）
 """
 import sys
 from pathlib import Path
@@ -41,16 +41,24 @@ import numpy as np
 import pandas as pd
 
 from utils.multipro_plugin import SimpleParallelTool
-from utils.util_context import build_run_context
-from mait_1_plugin import AnalysisTsWeightProcess, StationDataInterp2GridDataProcess, DataFlgProcess
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
 
-from mait_1_plugin_util import (
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from multi_rain_mait01_blending.src.utils.util_context import build_run_context
+from multi_rain_mait01_blending.src.mait_1_plugin import AnalysisTsWeightProcess, StationDataInterp2GridDataProcess, DataFlgProcess
+
+from multi_rain_mait01_blending.src.mait_1_plugin_util import (
     _read_history_source_micaps3,
     _read_mait_st_like_score_samples,
     _read_now_source_micaps3_nc,
     _analysis_background_ini,
 )
-from utils.util_env import (
+from multi_rain_mait01_blending.src.utils.util_env import (
     get_resolved_paths,
     get_default_clip_coords,
     get_default_predict_valid_list,
@@ -61,7 +69,7 @@ from utils.util_env import (
     get_default_split_lon,
     set_main_ini,
 )
-from utils.util_new import read_grid_mask, _prepare, _analysis_para_ini, _data_write_to_micaps3, write_grid_to_micaps4
+from multi_rain_mait01_blending.src.utils.util_new import read_grid_mask, _prepare, _analysis_para_ini, _data_write_to_micaps3, write_grid_to_micaps4
 
 
 class RunProcess():

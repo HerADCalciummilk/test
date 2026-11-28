@@ -8,13 +8,12 @@
 
 在本包目录执行::
 
-    python -m cli manipulate --reliability-table-path PATH
-    python cli/prb_manipulate_reliability_table.py --reliability-table-path PATH
+    python -m cli manipulate reliability_table_path=PATH
 
 Python::
 
-    from cli.prb_manipulate_reliability_table import PrbManipulateReliabilityTableCli
-    PrbManipulateReliabilityTableCli.call(reliability_table_path="PATH")
+    from cli.prb_manipulate_reliability_table_cli import process
+    process(reliability_table_path="PATH")
 """
 from __future__ import annotations
 

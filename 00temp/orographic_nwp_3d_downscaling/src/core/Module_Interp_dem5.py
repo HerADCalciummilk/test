@@ -45,9 +45,7 @@ try:
 except ImportError:
   print(__name__+':no install rasterio')
 
-import module_my_function      as MMyfun
-
-
+import orographic_nwp_3d_downscaling.src.core.Module_MyFunction as MMyfun
 class Class_Interp_dem(object):
 
   "初始化函数"
@@ -229,7 +227,7 @@ class Class_Interp_dem(object):
       lapse_rate_2d：垂直变化率, 2维矩阵, 与dyGrid分辨率相同 EC=(481, 561)=269841
     '''
     # 公式在 fast_refine_interp_util_plugin.dem_interp_scalar，这里只转发。
-    from fast_refine_interp_util_plugin import dem_interp_scalar
+    from orographic_nwp_3d_downscaling.src.fast_refine_interp_util_plugin import dem_interp_scalar
     return dem_interp_scalar(dyIntpP, dyGrid, lapse_rate_2d, eta=eta, skey=skey, sout=sout)
 
   #多层数据合并

@@ -84,13 +84,39 @@ def _normalize_backend(backend: str) -> str:
     return resolved
 
 
+def _save_cube(result, output):
+    """格点 Cube 写成 nc。未给路径时只返回。"""
+    if result is None or output is None or not str(output).strip():
+        print(result)
+        return result
+    import iris
+
+    path = _abs_path(output)
+    if not os.path.splitext(path)[1]:
+        path += ".nc"
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    iris.save(result, path)
+    print("已写出 %s" % path)
+    return result
+
+
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
 def _process_lonlat_to_equal(cfg):
     import iris
 
     if cfg["backend"] == "iris":
-        from cube_lonlat_to_equal import CubeLonlatToEqual as Plugin
+        from coordinate_projection_transform.src.cube_lonlat_to_equal import CubeLonlatToEqual as Plugin
     else:
-        from cube_lonlat_to_equal_cartopy import CubeLonlatToEqualCartopy as Plugin
+        from coordinate_projection_transform.src.cube_lonlat_to_equal_cartopy import CubeLonlatToEqualCartopy as Plugin
 
     cube_in = iris.load_cube(cfg["source_cube"])
     result = Plugin(
@@ -100,17 +126,16 @@ def _process_lonlat_to_equal(cfg):
         regrid_mode=cfg["regrid_mode"],
         extrapolation_mode=cfg["extrapolation_mode"],
     ).process(cube_in)
-    print(result)
-    return result
+    return _save_cube(result, cfg.get("output"))
 
 
 def _process_equal_to_lonlat(cfg):
     import iris
 
     if cfg["backend"] == "iris":
-        from cube_equal_to_lonlat import CubeEqualToLonlat as Plugin
+        from coordinate_projection_transform.src.cube_equal_to_lonlat import CubeEqualToLonlat as Plugin
     else:
-        from cube_equal_to_lonlat_cartopy import CubeEqualToLonlatCartopy as Plugin
+        from coordinate_projection_transform.src.cube_equal_to_lonlat_cartopy import CubeEqualToLonlatCartopy as Plugin
 
     cube_in = iris.load_cube(cfg["source_cube"])
     result = Plugin(
@@ -119,8 +144,7 @@ def _process_equal_to_lonlat(cfg):
         regrid_mode=cfg["regrid_mode"],
         extrapolation_mode=cfg["extrapolation_mode"],
     ).process(cube_in)
-    print(result)
-    return result
+    return _save_cube(result, cfg.get("output"))
 
 
 @merge_params(sections=["cli", "lonlat_to_equal", "equal_to_lonlat"])
@@ -135,6 +159,7 @@ def process(
     grid_spacing: float = None,
     regrid_mode: str = None,
     extrapolation_mode: str = None,
+    output: str = None,
     config=None,
 ):
     """按 ``mode`` / ``backend`` 做等经纬度与等距互转。
@@ -175,6 +200,7 @@ def process(
                 "grid_distance": distance,
                 "regrid_mode": regrid,
                 "extrapolation_mode": extrap,
+                "output": output,
             }
         )
 
@@ -193,5 +219,6 @@ def process(
             "grid_spacing": spacing,
             "regrid_mode": regrid,
             "extrapolation_mode": extrap,
+            "output": output,
         }
     )

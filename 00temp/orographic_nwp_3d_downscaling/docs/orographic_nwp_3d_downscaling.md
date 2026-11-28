@@ -15,7 +15,7 @@
 ## 目录说明
 
 - `src/`：核心算法源码，包含 `fast_refine_interp.py`、插件包装 `fast_refine_interp_plugin.py` 以及 `core/` 中的原始业务模块。
-- `cli/`：命令行入口 `fast_refine_interp.py`。
+- `cli/`：命令行入口 `orographic_nwp_3d_downscaling_cli.py`。
 - `resource/`：最小样例配置模板 `sample_minimal/`，其中路径为占位路径，运行前需替换为真实业务路径。
 - `test/`：最小插件构造测试。
 - `nbs/`：当前无 notebook，保留规范目录。
@@ -35,13 +35,13 @@ from nimm_g_interp.src.fast_refine_interp_plugin import FastRefineInterpPlugin
 ## CLI 示例
 
 ```powershell
-python -m nimm_g_interp.cli.fast_refine_interp `
-  --work-dir D:\sample\EC_12P5KM `
-  --root-path D:\sample `
-  --model-region EC_12P5KM `
-  --resolution site `
-  --operation i `
-  --begin-date 2026062508
+python -m cli `
+  work_dir=D:\sample\EC_12P5KM `
+  root_path=D:\sample `
+  model_region=EC_12P5KM `
+  resolution=site `
+  operation=i `
+  begin_date=2026062508
 ```
 
 ## 依赖与运行条件

@@ -4,16 +4,17 @@
 
 在本包目录执行::
 
-    python -m cli threshold --input-path resource/cli_input/input_meb.nc
-    python cli/prb_threshold.py --input-path resource/cli_input/input_meb.nc
+    python -m cli input_path=resource/cli_input/input_meb.nc threshold_values=280.0
 
 Python::
 
-    from cli.prb_threshold import PrbThresholdCli
-    PrbThresholdCli.call(
+    from cli.threshold_probability_conversion_cli import process
+    process(
         input_path="resource/cli_input/input_meb.nc",
         threshold_values=280.0,
     )
+
+``threshold_values`` 有多个阈值时，命令行用逗号分隔，如 ``threshold_values=280,285``。
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ import xarray as xr
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"threshold_values": "float_list", "vicinity": "float_list", "collapse_coord": "str_list"})
 def process(
     input_path: str,
     *,

@@ -18,12 +18,20 @@ for _p in (_ROOT_DIR, _SRC_DIR):
 
 from utils.merge_params import merge_params
 from utils.multipro_plugin import SimpleParallelTool
-from mait_3_plugin import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from multi_rain_mait03_blending.src.mait_3_plugin import (
     AnalysisTsWeightProcess,
     StationDataInterp2GridDataProcess,
     DataFlgProcess,
 )
-from mait_3_plugin_util import (
+from multi_rain_mait03_blending.src.mait_3_plugin_util import (
     write_beta,
     _data_write_to_micaps3,
     get_now_beta_file_path,

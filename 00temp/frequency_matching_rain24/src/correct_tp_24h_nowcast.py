@@ -33,9 +33,17 @@ for _p in (_ROOT_DIR, _SRC_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from utils.config import *
-from utils.logger import logger
-from utils.util_env import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.utils.config import *
+from frequency_matching_rain24.src.utils.logger import logger
+from frequency_matching_rain24.src.utils.util_env import (
     get_resolved_paths,
     get_runtime_config,
     get_default_is_multi,
@@ -49,14 +57,14 @@ from utils.multipro_plugin import SimpleParallelTool
 from dateutil.relativedelta import relativedelta
 from concurrent.futures import ThreadPoolExecutor
 
-from utils.data_proc import *
-from utils.data_save import *
-from cal_optical_flow_nowcast import Lagrangian, OpticalFlow
-from interpolation_gg_linear import bilinear_interp, mesh_val
-from interpolation_sg_cressman import GressManInterpolation
-from cal_similarity import similarity
-from cal_slice_tp import correct_by_opticalFlow
-from cal_frequency_match import FrequencyMatch
+from frequency_matching_rain24.src.utils.data_proc import *
+from frequency_matching_rain24.src.utils.data_save import *
+from frequency_matching_rain24.src.cal_optical_flow_nowcast import Lagrangian, OpticalFlow
+from frequency_matching_rain24.src.interpolation_gg_linear import bilinear_interp, mesh_val
+from frequency_matching_rain24.src.interpolation_sg_cressman import GressManInterpolation
+from frequency_matching_rain24.src.cal_similarity import similarity
+from frequency_matching_rain24.src.cal_slice_tp import correct_by_opticalFlow
+from frequency_matching_rain24.src.cal_frequency_match import FrequencyMatch
 
 # 与 cal_slice_tp.gain_his_slice 的半径一致。原版按该半径做站点邻域窗口。
 _SLICE_CRESSMAN_RADII = (1.0, 0.8, 0.6, 0.4)

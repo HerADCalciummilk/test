@@ -48,14 +48,22 @@ for _k in list(sys.modules):
 import utils  # noqa: E402
 
 from utils.merge_params import merge_params
-from utils.logger import logger
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.utils.logger import logger
 from utils.multipro_plugin import SimpleParallelTool
 
-from frequency_matching_rain24_plugin import (
+from frequency_matching_rain24.src.frequency_matching_rain24_plugin import (
     CressmanFreqMatchGridPlugin,
     OpticalFlowSliceCorrectPlugin,
 )
-import frequency_matching_rain24_plugin_util as util
+import frequency_matching_rain24.src.frequency_matching_rain24_plugin_util as util
 
 _MODE_HINT_INI = {
     "original": "resource/conf.ini",

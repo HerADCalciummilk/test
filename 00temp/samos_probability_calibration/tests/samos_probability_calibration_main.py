@@ -35,10 +35,10 @@ for _p in (_EMOS_SRC, _SRC):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from emos_calibration import create_prob_template
-from emos_grid import GRID_FORECAST_DIMS, GRID_MEMBER_DIM, normalize_grid_input
-from gam_calibration import train_gams
-from samos_calibration import apply_samos, train_samos
+from emos_probability_calibration.src.emos_calibration import create_prob_template
+from emos_probability_calibration.src.emos_grid import GRID_FORECAST_DIMS, GRID_MEMBER_DIM, normalize_grid_input
+from samos_probability_calibration.src.gam_calibration import train_gams
+from samos_probability_calibration.src.samos_calibration import apply_samos, train_samos
 
 TRAINER_KWARGS = dict(
     distribution="norm",

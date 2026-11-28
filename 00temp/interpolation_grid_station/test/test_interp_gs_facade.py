@@ -17,10 +17,10 @@ for _p in (str(_SRC), str(_ROOT), str(_ROOT.parents[0])):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from interp_gs_cubic_plugin import InterpGsCubic
-from interp_gs_linear_plugin import InterpGsLinear
-from interp_gs_nearest_plugin import InterpGsNearest
-from interp_gs_plugin import InterpGs
+from interpolation_grid_station.src.interp_gs_cubic_plugin import InterpGsCubic
+from interpolation_grid_station.src.interp_gs_linear_plugin import InterpGsLinear
+from interpolation_grid_station.src.interp_gs_nearest_plugin import InterpGsNearest
+from interpolation_grid_station.src.interp_gs_plugin import InterpGs
 
 
 def _make_field():

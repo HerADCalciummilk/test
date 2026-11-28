@@ -42,18 +42,28 @@ for _k in list(sys.modules):
         del sys.modules[_k]
 import utils  # noqa: E402,F401
 
-from frequency_matching_rain03_plugin import FrequencyMatchingRain03Plugin
-from frequency_matching_rain03_plugin_util import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain03.src.frequency_matching_rain03_plugin import FrequencyMatchingRain03Plugin
+from frequency_matching_rain03.src.frequency_matching_rain03_plugin_util import (
     _build_forecast_tasks,
     _load_grid_config,
     _load_mask_grid,
     _load_path_configs,
 )
-from utils.io_meb import expand_data_path
-from utils.log import Log
+from frequency_matching_rain03.src.utils.io_meb import expand_data_path
+from frequency_matching_rain03.src.utils.log import Log
 from utils.merge_params import merge_params
 from utils.multipro_plugin import SimpleParallelTool
-from utils.types import FileFlag, LineData, ScatterData
+from frequency_matching_rain03.src.utils.file_flag import FileFlag
+from frequency_matching_rain03.src.utils.line_data import LineData
+from frequency_matching_rain03.src.utils.scatter_data import ScatterData
 
 
 def _abs_path(path):

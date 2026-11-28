@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-import mait_24h
-from utils.util_context import RunContext
+import multi_rain_mait24_blending.src.mait_24h as mait_24h
+from multi_rain_mait24_blending.src.utils.util_context import RunContext
 
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -31,9 +31,9 @@ def test_setup_context_success(tmp_path):
     )
     dt = datetime.datetime(2024, 1, 1, 8, 0)
 
-    with patch("mait_24h._prepare", return_value=(dt, _fake_sta_info())), \
-         patch("mait_24h.init_run_log") as mock_log, \
-         patch("mait_24h.os.chdir"):
+    with patch("multi_rain_mait24_blending.src.mait_24h._prepare", return_value=(dt, _fake_sta_info())), \
+         patch("multi_rain_mait24_blending.src.mait_24h.init_run_log") as mock_log, \
+         patch("multi_rain_mait24_blending.src.mait_24h.os.chdir"):
         mock_log.return_value = logging.getLogger("test.setup")
         ctx, env_paths, log = rp._setup_context()
 
@@ -52,9 +52,9 @@ def test_setup_context_fails_on_bad_para(tmp_path):
         is_obs_bjt=True,
         clip_coords=[70.0, 140.0, 0.0, 60.0, 0.1, 0.1],
     )
-    with patch("mait_24h._prepare", return_value=(datetime.datetime.now(), _fake_sta_info())), \
-         patch("mait_24h.init_run_log", return_value=logging.getLogger("test.fail")), \
-         patch("mait_24h.os.chdir"):
+    with patch("multi_rain_mait24_blending.src.mait_24h._prepare", return_value=(datetime.datetime.now(), _fake_sta_info())), \
+         patch("multi_rain_mait24_blending.src.mait_24h.init_run_log", return_value=logging.getLogger("test.fail")), \
+         patch("multi_rain_mait24_blending.src.mait_24h.os.chdir"):
         ctx, env_paths, log = rp._setup_context()
     assert ctx is None
     assert log is not None

@@ -9,13 +9,12 @@
 
 在本包目录执行::
 
-    python -m cli apply --forecast-path PATH
-    python cli/prb_apply_reliability_calibration.py --forecast-path PATH
+    python -m cli apply forecast_path=PATH
 
 Python::
 
-    from cli.prb_apply_reliability_calibration import PrbApplyReliabilityCalibrationCli
-    PrbApplyReliabilityCalibrationCli.call(forecast_path="PATH")
+    from cli.probability_reliability_correction_cli import process
+    process(forecast_path="PATH")
 """
 from __future__ import annotations
 
@@ -43,7 +42,7 @@ import xarray as xr
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"reliability_table_paths": "list_keep"})
 def process(
     forecast_path: Union[str, Path],
     reliability_table_paths: Optional[Sequence[Union[str, Path]]] = None,

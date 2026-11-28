@@ -14,7 +14,7 @@ for path in (ROOT, SRC):
     if text not in sys.path:
         sys.path.insert(0, text)
 
-from _util_plugin import THRESHOLD_IN, combine_rain24, correct_precipitation
+from ots_fzmos_rain.src.ots_fzmos_rain_util_plugin import THRESHOLD_IN, combine_rain24, correct_precipitation
 from cli.ots_fzmos_rain_cli import process
 
 

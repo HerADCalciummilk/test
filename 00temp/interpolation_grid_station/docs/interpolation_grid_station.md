@@ -53,7 +53,7 @@
 | `sta` | `process` | 是 | — | 目标站点 |
 
 ```python
-from interp_gs_plugin import InterpGs
+from interpolation_grid_station.src.interp_gs_plugin import InterpGs
 import meteva_base as meb
 
 grd = meb.read_griddata_from_nc("source.nc")
@@ -71,7 +71,7 @@ result = InterpGs(method="linear", used_coords="xy").process(grd, sta)
 对索引 `np.round` 取最近源格点赋值（固定水平）。对齐 `meb.interp_gs_nearest`。
 
 ```python
-from interp_gs_nearest_plugin import InterpGsNearest
+from interpolation_grid_station.src.interp_gs_nearest_plugin import InterpGsNearest
 
 result = InterpGsNearest().process(grd, sta)
 # 等价：InterpGs(method="nearest").process(grd, sta)
@@ -92,7 +92,7 @@ result = InterpGsNearest().process(grd, sta)
 - `"xydt"`：水平双线性后再对站点自身 `dtime` 线性插值（源场 `dtime` 维 ≥ 2）；本包实现为与 `xyz` 同构的可分离线性。
 
 ```python
-from interp_gs_linear_plugin import InterpGsLinear
+from interpolation_grid_station.src.interp_gs_linear_plugin import InterpGsLinear
 
 result = InterpGsLinear().process(grd, sta)
 result_dt = InterpGsLinear(used_coords="xydt").process(grd, sta)
@@ -104,7 +104,7 @@ result_dt = InterpGsLinear(used_coords="xydt").process(grd, sta)
 水平双三次，邻域 `p,q ∈ {-1,0,1,2}`，边界钳制（固定水平）。对齐 `meb.interp_gs_cubic`。
 
 ```python
-from interp_gs_cubic_plugin import InterpGsCubic
+from interpolation_grid_station.src.interp_gs_cubic_plugin import InterpGsCubic
 
 result = InterpGsCubic().process(grd, sta)
 # 等价：InterpGs(method="cubic").process(grd, sta)

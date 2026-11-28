@@ -30,7 +30,7 @@
 | 核心源码 | `src/fy4agri/reader.py` | 通道定标和重采样 |
 | 插件源码 | `src/fy4_latlon_channel_plugin.py` | 单文件 HDF 解码插件 |
 | 插件源码 | `src/fy4_batch_latlon_channel_plugin.py` | 批处理 HDF 解码插件 |
-| CLI | `cli/` | 在本包目录执行 `python -m cli`，用 `--module batch` 或 `--module single` |
+| CLI | `cli/` | 在本包目录执行 `python -m cli`，用 `module=batch` 或 `module=single` |
 | 运行配置 | `resource/fy4.ini` | 命令行未显式传入的参数先读此文件，再没有则用预设 |
 | 旧示例 | `cli/run_fy4_batch.py` | 写死路径的批处理脚本，仍可直接运行 |
 | 文档 | `docs/README.md` | 原始 README |
@@ -55,11 +55,11 @@
 在本包目录下执行。没写的参数先读 `resource/fy4.ini`，配置里也没有再用代码预设。输入目录、输出目录和时间在两边都为空时会报错，不会猜测路径。网格预设为分辨率 `0.04`、纬度 `-60` 到 `60`、经度半宽 `75`、通道 `1-15`、重采样 `bilinear`。
 
 ```bash
-python -m cli --module batch --input-root /mnt/data_229/SatelliteData/fy4b_l1 --output-root /mnt/data_229/SatelliteData/fy4b_channel_latlon --start-time 2023010406 --end-time 2023010423
+python -m cli module=batch input_root=/mnt/data_229/SatelliteData/fy4b_l1 output_root=/mnt/data_229/SatelliteData/fy4b_channel_latlon start_time=2023010406 end_time=2023010423
 ```
 
 ```bash
-python -m cli --module single --input-hdf D:/testdata/FY4/input.HDF --output-dir D:/testdata/FY4/channel_data/case_name
+python -m cli module=single input_hdf=D:/testdata/FY4/input.HDF output_dir=D:/testdata/FY4/channel_data/case_name
 ```
 
 ## 当前整理状态
@@ -80,3 +80,16 @@ python -m cli --module single --input-hdf D:/testdata/FY4/input.HDF --output-dir
 - 正式补充到 `NIMM/basic_data/` 时需要统一导入路径。
 - 需要确认算法名称中 `ARGI` 与原始代码 `AGRI` 的命名差异是否仅为业务命名要求。
 
+## 算法实现原理
+
+FY-4B AGRI（Advanced Geostationary Radiation Imager，先进静止轨道辐射成像仪）L1 数据按标称投影存放 DN（Digital Number，计数值）。本算法读取 `NOMChannelXX` 与 `CALChannelXX`，把 DN 定标为反射率或亮温，再把静止卫星固定网格反算到规则经纬度网格。重采样可用最近邻 `nearest` 或双线性 `bilinear`。单文件输出各通道 NetCDF；批处理按 `CHxx/YYYYMMDD/YYYYMMDDHH.nc` 存放。
+
+```python
+from cli.fy4b_argi_l1_decoder_cli import process
+
+process(
+    module="single",
+    input_hdf="D:/testdata/FY4/input.HDF",
+    output_dir="D:/testdata/FY4/channel_data/case_name",
+)
+```

@@ -33,10 +33,10 @@ grid_stat_merge/
 ```bash
 python -m cli --help
 python -m cli
-python -m cli --grid=a.m4 --sta=b.m3 --output=out.m4 --R=200
+python -m cli grid_path=a.m4 sta_path=b.m3 output_path=out.m4 R=200
 
 # 模块
-# from runner import process
+# from grid_stat_merge.src.runner import process
 # process(grid_path=..., sta_path=..., output_path=...)
 
 # 直跑
@@ -46,4 +46,4 @@ python src/runner.py
 依赖：`numpy`、`pandas`、`scipy`、`meteva`；共享 `utils.base_plugin`（仓库根 `utils/`）。
 
 整理登记见 `NIMM_list.md`、`00log/`。  
-说明（原理 / 实现 / 参数 / 使用 / CLI）见 [docs/grid_stat_merge_程序说明.md](docs/grid_stat_merge_程序说明.md)、[nbs/grid_stat_merge_说明.ipynb](nbs/grid_stat_merge_说明.ipynb)。
+说明（原理 / 实现 / 参数 / 使用 / CLI）见 [docs/grid_stat_merge.md](docs/grid_stat_merge.md)、[nbs/grid_stat_merge.ipynb](nbs/grid_stat_merge.ipynb)。

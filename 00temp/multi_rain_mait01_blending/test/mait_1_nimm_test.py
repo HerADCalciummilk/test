@@ -12,7 +12,7 @@ for _p in reversed(_ordered):
     sys.path.insert(0, _p)
 
 import pandas as pd
-import mait_1h
+import multi_rain_mait01_blending.src.mait_1h as mait_1h
 
 """
 10种网格预报

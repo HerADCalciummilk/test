@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from utils.base_plugin import BasePlugin
-from steps_multi_time_fusion.src.util_plugin import calc_climatological_skill, compute_daily_skill
+from steps_multi_time_fusion.src.steps_multi_time_fusion_util_plugin import calc_climatological_skill, compute_daily_skill
 
 
 class ClimatologicalSkillPlugin(BasePlugin):

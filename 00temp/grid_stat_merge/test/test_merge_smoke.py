@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from grid_stat_merge import diffuse_values, gaussian_2d
+from grid_stat_merge.src.grid_stat_merge import diffuse_values, gaussian_2d
 
 
 def test_gaussian_2d_peak_at_center():
@@ -36,7 +36,7 @@ def test_diffuse_values_smoothes():
 def test_do_gs_merge_if_meteva_ok():
     pytest.importorskip("meteva")
     import meteva.base as meb
-    from grid_stat_merge import do_gs_merge, GridStatMergePlugin
+    from grid_stat_merge.src.grid_stat_merge import do_gs_merge, GridStatMergePlugin
 
     grid = meb.grid([100, 102, 1], [30, 32, 1])
     grd = meb.grid_data(grid)

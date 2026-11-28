@@ -1,4 +1,4 @@
-# utils
+﻿# utils
 
 `util_env.py` 是旧的 ini 读取实现（默认读 `resource/conf.ini`，缺项再用代码预设），目前只有 `test/test_db_trans.py` 引用，CLI 不使用它。
 

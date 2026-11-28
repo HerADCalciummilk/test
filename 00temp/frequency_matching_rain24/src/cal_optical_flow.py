@@ -10,8 +10,16 @@ import numpy as np
 import xarray as xr
 import meteva.base as meb
 from scipy.sparse.linalg import lsqr
-from utils.data_proc import creat_M3_grd
-from interpolation import mesh_val
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.utils.data_proc import creat_M3_grd
+from frequency_matching_rain24.src.interpolation import mesh_val
 
 _SG_SRC = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "interpolation_station_grid", "src")

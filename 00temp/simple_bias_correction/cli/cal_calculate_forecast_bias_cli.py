@@ -9,17 +9,19 @@
 
 在本包目录执行::
 
-    python -m cli.cal_calculate_forecast_bias --historic-forecast-paths fcst.nc --truth-paths obs.nc --output-path bias.nc
-    python cli/cal_calculate_forecast_bias.py --historic-forecast-paths fcst.nc --truth-paths obs.nc --output-path bias.nc
+    python -m cli calc-bias historic_forecast_paths=fcst.nc truth_paths=obs.nc output_path=bias.nc
 
 Python::
 
-    from cli.cal_calculate_forecast_bias import CalCalculateForecastBiasCli
-    CalCalculateForecastBiasCli.call(
+    from cli.cal_calculate_forecast_bias_cli import process
+    process(
         historic_forecast_paths=["fcst.nc"],
         truth_paths=["obs.nc"],
         output_path="bias.nc",
     )
+
+``historic_forecast_paths`` / ``truth_paths`` 在命令行用逗号分隔多个文件
+（``historic_forecast_paths=a.nc,b.nc``），由装饰器的 ``casters`` 转成列表。
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ _bootstrap_paths()
 from utils.merge_params import merge_params
 
 
-@merge_params()
+@merge_params(casters={"historic_forecast_paths": "list_keep", "truth_paths": "list_keep"})
 def process(
     historic_forecast_paths: Union[str, Path, Sequence[Union[str, Path]]],
     truth_paths: Union[str, Path, Sequence[Union[str, Path]]],

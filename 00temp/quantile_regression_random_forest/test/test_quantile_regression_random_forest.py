@@ -23,7 +23,7 @@ from quantile_regression_random_forest.src.features import (  # noqa: E402
     reverse_transformation,
 )
 from quantile_regression_random_forest.src.quantile_regression_random_forest import apply_qrf, train_qrf
-from quantile_regression_random_forest.src.quantile_forest import QuantileForestRegressor
+from quantile_regression_random_forest.src._quantile_forest import RandomForestQuantileRegressor
 from quantile_regression_random_forest.util.demo_data import make_grid_case, make_station_case
 from quantile_regression_random_forest.util.meteva_data import load_grid, load_station, save_grid, save_station
 
@@ -34,7 +34,7 @@ class QuantileForestTests(unittest.TestCase):
     def test_constant_target_quantiles_stay_constant(self):
         features = np.linspace(0, 1, 40).reshape(-1, 1)
         target = np.full(40, 3.5)
-        model = QuantileForestRegressor(n_estimators=8, random_state=1)
+        model = RandomForestQuantileRegressor(n_estimators=8, random_state=1)
         model.fit(features, target)
         predicted = model.predict(features[:5], quantiles=[0.1, 0.5, 0.9])
         self.assertTrue(np.allclose(predicted, 3.5))
@@ -43,7 +43,7 @@ class QuantileForestTests(unittest.TestCase):
         rng = np.random.default_rng(2)
         features = np.linspace(0, 10, 80).reshape(-1, 1)
         target = features.ravel() * 2.0 + rng.normal(0, 0.4, size=80)
-        model = QuantileForestRegressor(n_estimators=20, max_depth=6, random_state=2)
+        model = RandomForestQuantileRegressor(n_estimators=20, max_depth=6, random_state=2)
         model.fit(features, target)
         predicted = model.predict(features, quantiles=[0.1, 0.5, 0.9])
         self.assertTrue(np.all(predicted[:, 0] <= predicted[:, 1] + 1e-8))

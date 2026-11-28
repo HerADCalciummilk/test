@@ -28,16 +28,16 @@ import meteva_base as meb
 from numpy import ndarray
 from scipy.spatial import cKDTree
 
-from interp_gg_landsea2_plugin import InterpGgLandSea2
-from utils._coords import distance_to_grid_cells, is_projected_spatial
-from utils._vicinity import apply_threshold, maximum_within_vicinity
+from interpolation_grid_grid.src.interp_gg_landsea2_plugin import InterpGgLandSea2
+from interpolation_grid_grid.src.utils._coords import distance_to_grid_cells, is_projected_spatial
+from interpolation_grid_grid.src.utils._vicinity import apply_threshold, maximum_within_vicinity
 from utils.base_plugin import PostProcessingPlugin
-from utils.grid import (
+from interpolation_grid_grid.src.utils.grid import (
     grid_contains_cutout,
     normalize_extrapolation_mode,
     regrid_rectilinear,
 )
-from utils.meb_adapt import spatial_coords_match
+from interpolation_grid_grid.src.utils.meb_adapt import spatial_coords_match
 
 MOSG_GRID_ATTRIBUTES = {"mosg__grid_type", "mosg__grid_version", "mosg__grid_domain"}
 DEFAULT_TITLE = "unknown"

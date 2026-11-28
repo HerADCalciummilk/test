@@ -39,16 +39,27 @@ def _bootstrap_paths():
 
 _bootstrap_paths()
 
-from utils.types import (
-    ConfigureData, ScatterData, GridData, PointData, LineData, FileFlag
-)
-from proc import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain03.src.utils.configure_data import ConfigureData
+from frequency_matching_rain03.src.utils.scatter_data import ScatterData
+from frequency_matching_rain03.src.utils.grid_data import GridData
+from frequency_matching_rain03.src.utils.point_data import PointData
+from frequency_matching_rain03.src.utils.line_data import LineData
+from frequency_matching_rain03.src.utils.file_flag import FileFlag
+from frequency_matching_rain03.src.proc import (
     StringProcess, FrequencyMatch, Ensemble, SpatialAnalisis,
     OpticalFlow, RainExtrapolation
 )
-from utils.log import Log
-from utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides
-from utils.util_paths import REPO_ROOT
+from frequency_matching_rain03.src.utils.log import Log
+from frequency_matching_rain03.src.utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides
+from frequency_matching_rain03.src.utils.util_paths import REPO_ROOT
 
 
 def _is_datetime_token(token: str) -> bool:

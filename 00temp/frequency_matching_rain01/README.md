@@ -16,18 +16,18 @@
 ```bash
 # 命令行
 python -m cli --help
-python -m cli ecmwf 202604081130
-python -m cli ecmwf 202604081130 202604081800 --is-multi --pro-count 4
+python -m cli data_key=ecmwf run_times=202604081130
+python -m cli data_key=ecmwf run_times=202604081130,202604081800 pro_count=4
 
 # 模块调用
-# from runner import process
-# process(data_key="ecmwf", run_times=["202604081130"], is_multi=True, pro_count=4)
+# from frequency_matching_rain01.src.runner import process
+# process(data_key="ecmwf", run_times=["202604081130"], pro_count=4)
 
 # 直接运行（改 src/runner.py 的 __main__ 传参）
 python src/runner.py
 ```
 
-并行层次：`--is-multi` 调度多起报进程；单起报内时效可用环境变量 `QPF_VALID_PROCESS_WORKERS`；样本/分块为线程池。
+并行层次：`pro_count` 大于 1 时调度多起报进程；单起报内时效可用环境变量 `QPF_VALID_PROCESS_WORKERS`；样本/分块为线程池。
 
 配置：`resource/qpf_fm.ini`、`path.json`、`config.json`、`sta.info`、`mask010.dat`。  
-说明见 [docs/multi_qpf_fm_rain01_算法说明.md](docs/multi_qpf_fm_rain01_算法说明.md)。
+说明见 [docs/frequency_matching_rain01.md](docs/frequency_matching_rain01.md)。

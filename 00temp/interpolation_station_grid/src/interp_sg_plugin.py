@@ -18,10 +18,10 @@ from typing import Any, Optional, Sequence
 
 from utils.base_plugin import PostProcessingPlugin
 
-from interp_sg_cressman_plugin import InterpSgCressman
-from interp_sg_gaussian_plugin import InterpSgGaussian
-from interp_sg_idw_plugin import InterpSgIdw
-from interp_sg_kriging import InterpSgKriging
+from interpolation_station_grid.src.interp_sg_cressman_plugin import InterpSgCressman
+from interpolation_station_grid.src.interp_sg_gaussian_plugin import InterpSgGaussian
+from interpolation_station_grid.src.interp_sg_idw_plugin import InterpSgIdw
+from interpolation_station_grid.src.interp_sg_kriging import InterpSgKriging
 
 _METHODS = ("idw", "gaussian", "kriging", "cressman")
 
@@ -175,7 +175,7 @@ class InterpSg(PostProcessingPlugin):
                 "method 未指定。可选: " + "、".join(cls.METHODS)
             )
         name = str(method).strip().lower()
-        if name not in _METHODS:
+        if name not in cls.METHODS:
             raise ValueError(
                 f"未知 method: {method!r}。可选: " + "、".join(cls.METHODS)
             )

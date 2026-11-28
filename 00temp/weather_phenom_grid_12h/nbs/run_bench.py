@@ -12,11 +12,19 @@ import logging
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 logging.disable(logging.CRITICAL)
 
-from src.utils.data_loader import load_segment
-from src.identifier import identify
-from src.selector import select
-from src.logic_judger import judge
-from src.encoder import encode
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from weather_phenom_grid_12h.src.utils.data_loader import load_segment
+from weather_phenom_grid_12h.src.identifier import identify
+from weather_phenom_grid_12h.src.selector import select
+from weather_phenom_grid_12h.src.logic_judger import judge
+from weather_phenom_grid_12h.src.encoder import encode
 
 init_time = "2026030100"
 seg_idx = 1

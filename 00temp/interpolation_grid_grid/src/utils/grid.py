@@ -17,14 +17,14 @@ from numpy.ma.core import MaskedArray
 from pyproj import CRS, Transformer
 from scipy.interpolate import RegularGridInterpolator
 
-from utils._coords import (
+from interpolation_grid_grid.src.utils._coords import (
     convert_axis_units_to_meters,
     is_projected_spatial,
     parse_grid_mapping_attrs,
     spatial_axis_values,
     target_points_in_source_crs,
 )
-from utils.meb_adapt import spatial_coords_match
+from interpolation_grid_grid.src.utils.meb_adapt import spatial_coords_match
 
 # 对齐 Iris bounds_error / fill_value 语义；DataArray 无 MaskedArray。
 # 域外填 NaN 仅保留正式取值 ``nan``（历史别名 mask/nanmask 在入口归一到 nan）。

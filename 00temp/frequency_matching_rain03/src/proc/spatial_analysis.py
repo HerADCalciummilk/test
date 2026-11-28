@@ -3,7 +3,9 @@
 import math
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
-from utils.types import PointData, ScatterData, GridData
+from frequency_matching_rain03.src.utils.point_data import PointData
+from frequency_matching_rain03.src.utils.scatter_data import ScatterData
+from frequency_matching_rain03.src.utils.grid_data import GridData
 
 
 class SpatialAnalisis:

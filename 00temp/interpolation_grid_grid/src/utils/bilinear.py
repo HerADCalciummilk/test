@@ -15,8 +15,8 @@ import numpy as np
 from numpy import ndarray
 from numpy.ma.core import MaskedArray
 
-from utils.grid import similar_surface_classify
-from utils.idw import (
+from interpolation_grid_grid.src.utils.grid import similar_surface_classify
+from interpolation_grid_grid.src.utils.idw import (
     OPTIMUM_IDW_POWER,
     inverse_distance_weighting,
     nearest_input_pts,

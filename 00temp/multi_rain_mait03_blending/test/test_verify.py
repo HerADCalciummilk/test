@@ -4,7 +4,7 @@
 
 命令行
 ------
-- 模块入口：``python -m cli verify --h5-file=...``
+- 模块入口：``python -m cli.verify --h5-file=...``（clize 风格 ``--kebab-case``，不走 ``python -m cli`` 的 key=value）
 - 独立运行：``python cli/verify.py --h5-file=...``
 """
 import sys

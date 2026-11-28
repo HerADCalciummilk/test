@@ -11,10 +11,10 @@ import pytest
 
 from cli.interpolation_grid_grid_cli import (
     _as_float_list,
-    _normalize_method,
     _resolve_io_type,
     process,
 )
+from interpolation_grid_grid.src.interp_gg_plugin import InterpGg
 from utils.merge_params import collect_merged_params
 
 _PKG = Path(__file__).resolve().parents[1]
@@ -95,16 +95,16 @@ def test_input_config_overrides_default_ini(tmp_path: Path) -> None:
 
 
 def test_normalize_method() -> None:
-    assert _normalize_method("linear") == "linear"
-    assert _normalize_method("nearest") == "nearest"
-    assert _normalize_method("cubic") == "cubic"
-    assert _normalize_method("conservative") == "conservative"
+    assert InterpGg._normalize_method("linear") == "linear"
+    assert InterpGg._normalize_method("nearest") == "nearest"
+    assert InterpGg._normalize_method("cubic") == "cubic"
+    assert InterpGg._normalize_method("conservative") == "conservative"
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("area_weighted")
+        InterpGg._normalize_method("area_weighted")
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("interp_gg_linear")
+        InterpGg._normalize_method("interp_gg_linear")
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("unknown")
+        InterpGg._normalize_method("unknown")
 
 
 def test_required_grid_raises_when_empty() -> None:

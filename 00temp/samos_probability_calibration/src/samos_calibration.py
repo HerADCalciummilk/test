@@ -12,13 +12,13 @@ from typing import Any, List, Optional, Sequence
 import numpy as np
 import xarray as xr
 
-from emos_calibration import apply_emos, train_emos
-from emos_core import (
+from emos_probability_calibration.src.emos_calibration import apply_emos, train_emos
+from emos_probability_calibration.src.emos_core import (
     convert_to_realizations,
     generate_forecast_from_distribution,
     get_attribute_from_coefficients,
 )
-from emos_grid import (
+from emos_probability_calibration.src.emos_grid import (
     GRID_DTIME_DIM,
     GRID_LAT_DIM,
     GRID_LEVEL_DIM,
@@ -40,15 +40,15 @@ from emos_grid import (
     unstack_spot_to_lat_lon,
     validate_grid_format,
 )
-from emos_xr_utils import (
+from emos_probability_calibration.src.emos_xr_utils import (
     REALIZATION_DIM,
     SPOT_DIM,
     TIME_DIM,
     get_bounds_of_distribution,
     get_forecast_type,
 )
-from gam_calibration import GAMModels, train_gams
-from gam_grid import (
+from samos_probability_calibration.src.gam_calibration import GAMModels, train_gams
+from samos_probability_calibration.src.gam_grid import (
     calculate_climate_anomalies,
     get_climatological_stats,
     normalize_gam_fields,

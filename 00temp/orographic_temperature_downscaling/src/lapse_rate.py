@@ -18,7 +18,7 @@ import xarray as xr
 
 import meteva_base as meb
 
-from orographic_temperature_downscaling.src.util_plugin import (
+from orographic_temperature_downscaling.src.orographic_temperature_downscaling_util_plugin import (
     ELR,
     compute_lapse_rate_adjustment,
 )
@@ -31,7 +31,7 @@ from orographic_temperature_downscaling.utils.utils import (
 _MEB_VALID_VAL = (-np.inf, np.inf, np.nan)
 
 
-# 物理常数（单位：K/m）。ELR 的计算在 util_plugin。
+# 物理常数（单位：K/m）。ELR 的计算在 orographic_temperature_downscaling_util_plugin。
 DALR = -0.0098  # 干绝热递减率
 
 

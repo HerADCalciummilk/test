@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from utils.grid import GridConfig
+from ots_fzmos_rain.src.utils.grid import GridConfig
 
 
 _NUMBER_PATTERN = re.compile(

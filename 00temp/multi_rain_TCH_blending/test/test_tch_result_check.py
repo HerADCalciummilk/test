@@ -25,15 +25,15 @@ pytestmark = pytest.mark.skipif(not _NEED.is_file(), reason="缺少 TCH 样例�
 @pytest.fixture(scope="module")
 def tch_run():
     import meteva.base as meb
-    from pre_fcst_tch_realtime import (
+    from multi_rain_TCH_blending.src.pre_fcst_tch_realtime import (
         clock,
         get_model_data,
         prepare_ensemble_for_tch,
         select_initial_time,
     )
-    from tch_blend_plugin import TchBlendPlugin
-    from tch_weight_plugin import TchWeightPlugin
-    from utils.util_env import resolve_process_args, set_main_ini
+    from multi_rain_TCH_blending.src.tch_blend_plugin import TchBlendPlugin
+    from multi_rain_TCH_blending.src.tch_weight_plugin import TchWeightPlugin
+    from multi_rain_TCH_blending.src.utils.util_env import resolve_process_args, set_main_ini
 
     set_main_ini(None)
     cfg = resolve_process_args(

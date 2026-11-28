@@ -6,7 +6,7 @@ import warnings
 
 import numpy as np
 
-from utils.grid import GridConfig
+from ots_fzmos_rain.src.utils.grid import GridConfig
 
 
 def write_griddata_to_nc(

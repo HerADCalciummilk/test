@@ -18,7 +18,7 @@ from scipy.optimize import OptimizeResult, minimize
 from scipy.stats import norm
 from scipy.stats._distn_infrastructure import rv_continuous
 
-from emos_xr_utils import (
+from emos_probability_calibration.src.emos_xr_utils import (
     LAT_DIM,
     LON_DIM,
     REALIZATION_DIM,

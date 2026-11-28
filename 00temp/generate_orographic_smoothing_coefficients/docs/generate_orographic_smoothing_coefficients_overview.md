@@ -16,7 +16,7 @@
 | 方法 | 功能 |
 | --- | --- |
 | `OrographicSmoothingCoefficients` | 由地形梯度生成 x/y 平滑系数 |
-| `cli/dsc_generate_orographic_smoothing_coefficients.py` | 文件式 CLI 示例 |
+| `cli/generate_orographic_smoothing_coefficients_cli.py` | 统一 CLI：`@merge_params` 装饰的 `process` |
 | `cli/preprocess_test_data.py` | 官方投影样例预处理（仅中间目录） |
 
 ## 目录说明
@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | 核心源码 | `src/generate_orographic_smoothing_coefficients.py` | 插件类 |
 | 模块工具 | `src/utils/` | 邻接梯度（投影 / 经纬） |
-| CLI | `cli/dsc_*.py` | 示例入口 |
+| CLI | `cli/generate_orographic_smoothing_coefficients_cli.py` | 统一入口（`process`） |
 | 预处理 | `cli/preprocess_test_data.py` | 官方投影样例预处理（仅中间目录） |
 | 测试 | `test/` | 单元测试与官方样例对照 |
 | 文档 | `docs/generate_orographic_smoothing_coefficients.md` | 详细算法说明（对照原目录） |

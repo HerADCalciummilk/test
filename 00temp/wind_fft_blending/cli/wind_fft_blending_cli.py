@@ -24,7 +24,15 @@ for _p in (_SRC_DIR, _ROOT_DIR):
 
 from utils.merge_params import merge_params
 from utils.multipro_plugin import SimpleParallelTool
-from utils.util_env import PRESET
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from wind_fft_blending.src.utils.util_env import PRESET
 
 
 def _pkg_path(path: str) -> str:
@@ -153,7 +161,7 @@ def _process(
         return False
 
     from meteva import base as meb
-    from wind_fft_blending_plugin import FFTMergePlugin
+    from wind_fft_blending.src.wind_fft_blending_plugin import FFTMergePlugin
 
     os.makedirs(output_dir, exist_ok=True)
     prefix = str(output_prefix).strip() or "fft_merge"
@@ -221,8 +229,8 @@ def _process(
 
 @merge_params(anchor=__file__)
 def process(
-    main_uv_path=None,
-    ass_uv_path=None,
+    main_uv_path: Optional[List[str]] = None,
+    ass_uv_path: Optional[List[Union[str, List[str]]]] = None,
     output_dir: str = None,
     output_prefix=None,
     feature_border: int = None,

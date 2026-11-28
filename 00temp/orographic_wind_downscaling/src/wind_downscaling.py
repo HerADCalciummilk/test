@@ -19,111 +19,17 @@ from numpy import ndarray
 
 import meteva_base as meb
 
-from orographic_wind_downscaling.utils.base_plugin import BasePlugin, PostProcessingPlugin
+from orographic_wind_downscaling.utils.base_plugin import PostProcessingPlugin
 from orographic_wind_downscaling.utils.utils import rebuild_to_meb_griddata
 
-# 真实缺测数据指示符
-RMDI = -32767.0
-
-# 用于确定参考高度的尺度参数（扰动衰减阈值）ε；Vosper/Clark 默认 0.04
-ABSOLUTE_CORRECTION_TOL = 0.04
-
-# 参考高度上限相对半峰谷高度的倍数
-HREF_SCALE = 2.0
-
-# 波数裁剪：dx_max = DX_MAX_FACTOR * 模式分辨率；dx_min = DX_MIN_FACTOR * 后处理分辨率
-DX_MAX_FACTOR = 3.0
-DX_MIN_FACTOR = 0.5
-
-# 冯·卡门常数
-VONKARMAN = 0.4
-
-# 经纬网格间距换算为米时使用的地球半径（与常见气象近似一致）
-EARTH_RADIUS_M = 6371000.0
-
-# 海面点的默认粗糙度长度（米）
-Z0M_SEA = 0.0001
-
-
-class FrictionVelocity(BasePlugin):
-    """
-    摩擦速度计算类
-    该类用于计算大气边界层中的摩擦速度 u*，这是表征近地面大气湍流强度的特征速度尺度。
-    摩擦速度反映了地表对大气运动的摩擦拖拽作用，是连接地表和大气的关键参数。
-    计算原理基于对数风速廓线方程，适用于中性大气条件下的边界层风速分布。
-    所需参数包括：
-    - 参考高度 h_ref
-    - 参考高度处的风速 u_href
-    - 表面粗糙度 z_0
-    - 计算掩码 mask
-    """
-
-    def __init__(
-            self, u_href: ndarray, h_ref: ndarray, z_0: ndarray, mask: ndarray
-    ) -> None:
-        """
-        初始化摩擦速度计算类
-        参数
-        ----------
-        u_href:
-            二维浮点型数组（float32）—— 参考高度 h_ref 处的风速
-        h_ref:
-            二维浮点型数组（float32）—— 参考高度
-        z_0:
-            二维浮点型数组（float32）—— 植被粗糙度长度，反映地表粗糙程度
-        mask:
-            二维布尔型数组（bool）—— True 表示对应格点需计算摩擦速度 u*
-        注意事项：
-            * z_0 与 h_ref 必须使用相同的单位（通常为米）。
-            * 计算得到的摩擦速度的单位与输入风速 u_href 的单位一致。
-            * 所有输入数组必须具有相同的尺寸。
-        """
-        self.u_href = u_href
-        self.h_ref = h_ref
-        self.z_0 = z_0
-        self.mask = mask
-        # 检查输入数组是否具有相同的大小
-        array_sizes = [np.size(u_href), np.size(h_ref), np.size(z_0), np.size(mask)]
-        if not all(x == array_sizes[0] for x in array_sizes):
-            raise ValueError("输入数组 u_href, h_ref, z_0, mask 的大小不一致")
-
-    def process(self) -> ndarray:
-        """
-        核心计算方法：计算摩擦速度场
-        计算公式：
-        u* = K * (u_href / ln(h_ref / z_0))
-        其中：
-        - u* 为摩擦速度
-        - K 为冯·卡门常数（Von Karman's constant），通常取 0.4
-        - u_href 为参考高度处的风速
-        - h_ref 为参考高度
-        - z_0 为植被粗糙度长度
-        计算步骤：
-        1. 初始化结果数组为 RMDI（Real Missing Data Indicator）
-        2. 提取掩码为 True 的区域的风速值作为分子
-        3. 计算掩码区域的对数项作为分母
-        4. 应用公式计算摩擦速度
-        5. 将计算结果赋值回结果数组的对应位置
-        返回值：
-            二维浮点型数组（float32）—— 摩擦速度场，未计算的格点值为 RMDI
-        """
-        # 初始化结果数组，默认为 RMDI
-        ustar = np.full(self.u_href.shape, RMDI, dtype=np.float32)
-
-        # 提取需要计算的区域的风速值
-        numerator = self.u_href[self.mask]
-
-        # 计算对数项，忽略可能的无效计算（如除零）
-        with np.errstate(invalid="ignore"):
-            denominator = np.log(self.h_ref[self.mask] / self.z_0[self.mask])
-
-        # 应用摩擦速度计算公式
-        ustar[self.mask] = VONKARMAN * (numerator / denominator)
-
-        return ustar
-
-
-from orographic_wind_downscaling.src.util_plugin import RoughnessCorrectionUtilities
+from orographic_wind_downscaling.src.orographic_wind_downscaling_util_plugin import (  # noqa: F401
+    ABSOLUTE_CORRECTION_TOL,
+    DX_MAX_FACTOR,
+    DX_MIN_FACTOR,
+    EARTH_RADIUS_M,
+    HREF_SCALE,
+    RoughnessCorrectionUtilities,
+)
 
 
 class RoughnessCorrection(PostProcessingPlugin):

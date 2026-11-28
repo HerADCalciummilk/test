@@ -10,11 +10,11 @@ from typing import get_type_hints
 import pytest
 
 from cli.interpolation_grid_station_cli import (
-    _normalize_method,
     _resolve_grid_type,
     _resolve_sta_type,
     process,
 )
+from interpolation_grid_station.src.interp_gs_plugin import InterpGs
 from utils.merge_params import collect_merged_params
 
 _PKG = Path(__file__).resolve().parents[1]
@@ -97,13 +97,13 @@ def test_input_config_overrides_default_ini(tmp_path: Path) -> None:
 
 
 def test_normalize_method() -> None:
-    assert _normalize_method("linear") == "linear"
-    assert _normalize_method("nearest") == "nearest"
-    assert _normalize_method("cubic") == "cubic"
+    assert InterpGs._normalize_method("linear") == "linear"
+    assert InterpGs._normalize_method("nearest") == "nearest"
+    assert InterpGs._normalize_method("cubic") == "cubic"
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("interp_gs_linear")
+        InterpGs._normalize_method("interp_gs_linear")
     with pytest.raises(ValueError, match="method"):
-        _normalize_method("unknown")
+        InterpGs._normalize_method("unknown")
 
 
 def test_required_inputs_raise_when_empty() -> None:

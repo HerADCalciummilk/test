@@ -141,7 +141,7 @@ def test_radius_params_accept_decimal_strings() -> None:
 
 def test_cressman_advanced_defaults_match_plugin() -> None:
     """CLI 里 cressman_* 的预设值必须与 InterpSgCressman 构造默认值一致，避免漂移。"""
-    from interp_sg_cressman_plugin import InterpSgCressman
+    from interpolation_station_grid.src.interp_sg_cressman_plugin import InterpSgCressman
 
     cli_params = inspect.signature(RAW).parameters
     plugin_params = inspect.signature(InterpSgCressman.__init__).parameters
@@ -167,11 +167,11 @@ def test_cressman_advanced_params_are_cast_from_strings() -> None:
 
 def test_cressman_advanced_params_forwarded_to_interp_sg(monkeypatch) -> None:
     """CLI 把全部 cressman_* 原样转给 InterpSg（不真正插值，只截获构造参数）。"""
-    import interp_sg_plugin
+    import interpolation_station_grid.src.interp_sg_plugin as interp_sg_plugin
 
     seen = {}
 
-    class _Spy:
+    class _Spy(interp_sg_plugin.InterpSg):
         def __init__(self, **kw):
             seen.update(kw)
 
@@ -222,11 +222,11 @@ def test_cressman_advanced_params_forwarded_to_interp_sg(monkeypatch) -> None:
 
 
 def test_decimal_radius_forwarded_without_truncation(monkeypatch) -> None:
-    import interp_sg_plugin
+    import interpolation_station_grid.src.interp_sg_plugin as interp_sg_plugin
 
     seen = {}
 
-    class _Spy:
+    class _Spy(interp_sg_plugin.InterpSg):
         def __init__(self, **kw):
             seen.update(kw)
 

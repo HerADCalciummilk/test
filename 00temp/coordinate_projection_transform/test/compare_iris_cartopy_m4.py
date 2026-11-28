@@ -122,7 +122,7 @@ def load_lonlat_cube(path: Path):
         lon, lat, data = _read_micaps4(path)
 
     try:
-        from utils.cpt_utils import GRID_COORD_ATTRIBUTES
+        from coordinate_projection_transform.src.utils.cpt_utils import GRID_COORD_ATTRIBUTES
 
         cs = GRID_COORD_ATTRIBUTES["latlon"]["coord_system"]
     except Exception:
@@ -332,8 +332,8 @@ def run(m4_path: Path = M4_PATH) -> int:
         print("找不到样例 m4: %s" % m4_path, file=sys.stderr)
         return 2
 
-    from cube_lonlat_to_equal import CubeLonlatToEqual
-    from cube_lonlat_to_equal_cartopy import CubeLonlatToEqualCartopy
+    from coordinate_projection_transform.src.cube_lonlat_to_equal import CubeLonlatToEqual
+    from coordinate_projection_transform.src.cube_lonlat_to_equal_cartopy import CubeLonlatToEqualCartopy
 
     print("load:", m4_path)
     cube = load_lonlat_cube(m4_path)

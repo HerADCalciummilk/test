@@ -18,10 +18,12 @@ import numpy as np
 
 def _bootstrap_paths() -> None:
     root = str(Path(__file__).resolve().parent.parent)
-    src = str(Path(root) / "src")
-    for path in (src, root):
-        if path not in sys.path:
-            sys.path.insert(0, path)
+    parent = str(Path(root).parent)
+    for path in (parent, root):
+        if path in sys.path:
+            sys.path.remove(path)
+    sys.path.insert(0, root)
+    sys.path.insert(1, parent)
 
 
 _bootstrap_paths()
@@ -121,7 +123,7 @@ def process(
         is_ob = True
 
     # 读主场；有 uv_fmt 时再读 V 分量
-    from time_split_linear_plugin import TimeSplitLinearPlugin
+    from time_split_linear.src.time_split_linear_plugin import TimeSplitLinearPlugin
     from utils.grid_combine import read_multi_griddata
 
     fcst = None

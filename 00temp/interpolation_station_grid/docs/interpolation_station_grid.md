@@ -67,7 +67,7 @@ process(sta, grid=None, background=None)
 | `sta` / `grid` / `background` | — | `process` | 同各 `InterpSg*` |
 
 ```python
-from interp_sg_plugin import InterpSg
+from interpolation_station_grid.src.interp_sg_plugin import InterpSg
 
 result = InterpSg(
     method="idw", effectR=1000, nearNum=8, decrease=2, reprocess=False
@@ -141,7 +141,7 @@ result = InterpSg(
 ### 示例
 
 ```python
-from interp_sg_idw_plugin import InterpSgIdw
+from interpolation_station_grid.src.interp_sg_idw_plugin import InterpSgIdw
 import meteva_base as meb
 
 sta = meb.read_stadata_from_csv("sta.csv")  # 按实际读站方式
@@ -186,7 +186,7 @@ result = InterpSgIdw(
 ### 示例
 
 ```python
-from interp_sg_gaussian_plugin import InterpSgGaussian
+from interpolation_station_grid.src.interp_sg_gaussian_plugin import InterpSgGaussian
 
 result = InterpSgGaussian(halfR=20).process(sta, grid)
 result = InterpSgGaussian(halfR=20, outer_value=0.0, reprocess=False).process(
@@ -233,7 +233,7 @@ result = InterpSgGaussian(halfR=20, outer_value=0.0, reprocess=True).process(
 ### 示例
 
 ```python
-from interp_sg_kriging import InterpSgKriging
+from interpolation_station_grid.src.interp_sg_kriging import InterpSgKriging
 
 result = InterpSgKriging(model="spherical", nearNum=20).process(sta, grid)
 # 绝对值：只传背景场取网格（不用场值）
@@ -273,7 +273,7 @@ w = (R² − d²) / (R² + d²)   （d ≥ R 时 w = 0）
 ### 示例
 
 ```python
-from interp_sg_cressman_plugin import InterpSgCressman
+from interpolation_station_grid.src.interp_sg_cressman_plugin import InterpSgCressman
 
 result = InterpSgCressman(
     r_list=[60, 40, 20], nearNum=100

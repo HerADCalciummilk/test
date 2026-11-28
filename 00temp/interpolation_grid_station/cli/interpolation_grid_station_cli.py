@@ -34,11 +34,13 @@ _bootstrap_paths()
 from utils.merge_params import merge_params
 
 
-def _normalize_method(method: Optional[str]) -> str:
-    from interp_gs_plugin import InterpGs
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
 
-    return InterpGs._normalize_method(method)
-
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
 
 def _abs(path: Optional[str]) -> Optional[str]:
     """相对路径按包根解析（与 conf.ini 约定一致）。"""
@@ -93,7 +95,9 @@ def process(
     """合参后校验 → 按 ``method`` 调用插值插件 → 可选写出站点。"""
     _ = config  # 仅由 @merge_params 消费，用于切换输入配置 ini
 
-    method_name = _normalize_method(method)
+    from interpolation_grid_station.src.interp_gs_plugin import InterpGs
+
+    method_name = InterpGs._normalize_method(method)
 
     grid_path = _abs(grid)
     if not grid_path:
@@ -106,8 +110,6 @@ def process(
             "sta 未指定。请传 sta=... 或在 resource/conf.ini 的 [input] 中填写 sta"
         )
     out_path = _abs(output)
-
-    from interp_gs_plugin import InterpGs
 
     try:
         plugin = InterpGs(method=method_name, used_coords=used_coords)

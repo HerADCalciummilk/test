@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/region_dealias.py --velocity-path PATH [--output-path PATH]
-    python -m cli.region_dealias --velocity-path PATH
+    python -m cli velocity_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.region_dealias import RegionDealiasCli
-    RegionDealiasCli.call(velocity_path="PATH")
+    from cli.radar_wind_dealiasing_cli import process
+    process(velocity_path="PATH")
 """
 
 from __future__ import annotations
@@ -43,7 +42,12 @@ from utils.merge_params import merge_params
 from utils.conf_ini import overlay_none
 
 
-@merge_params()
+def _float_list(text):
+    """命令行逗号串转浮点列表；单个值也返回列表。"""
+    return [float(item) for item in str(text).split(",") if item.strip()]
+
+
+@merge_params(casters={"interval_limits": _float_list})
 def process(
     velocity_path: str,
     *,

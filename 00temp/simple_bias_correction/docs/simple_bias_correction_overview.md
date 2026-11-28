@@ -27,8 +27,8 @@ corrected = forecast - bias           # ApplyBiasCorrection
 | `apply_additive_correction` | 订正量 = 预报减偏差，偏差单位对齐预报 |
 | `CalculateForecastBias` | 历史样本按有效时刻配对后沿 `time` 求平均，输出偏差场 |
 | `ApplyBiasCorrection` | 拆分预报/偏差、多偏差平均、可选上下界裁剪与偏差缺测填 0 |
-| `cli/cal_calculate_forecast_bias.py` | 偏差计算 CLI |
-| `cli/prb_bias_correction.py` | 偏差订正 CLI |
+| `cli/cal_calculate_forecast_bias_cli.py` | 偏差计算 CLI |
+| `cli/simple_bias_correction_cli.py` | 偏差订正 CLI |
 
 ## 目录说明
 

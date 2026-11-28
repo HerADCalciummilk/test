@@ -36,14 +36,21 @@ def _bootstrap_paths() -> None:
     for p in (str(_root), str(_src)):
         while p in sys.path:
             sys.path.remove(p)
-    for p in reversed((str(_root), str(_src))):
-        sys.path.insert(0, p)
+    sys.path.insert(0, str(_root))
 
 
 _bootstrap_paths()
 
 from utils.base_plugin import BasePlugin
-from util_plugin import gust_from_wind, least_squares, origin_scale, percent_values
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from gust_factor.src.gust_factor_util_plugin import gust_from_wind, least_squares, origin_scale, percent_values
 
 
 # ---------------------------------------------------------------------------

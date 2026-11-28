@@ -18,15 +18,25 @@ import numpy as np
 
 _ROOT = Path(__file__).resolve().parent.parent
 _SRC = _ROOT / "src"
+# 包根必须排在 src 之前：``utils`` 要先解析到包根的合并包，而不是 ``src/utils``。
 for _path in (str(_SRC), str(_ROOT)):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+    if _path in sys.path:
+        sys.path.remove(_path)
+    sys.path.insert(0, _path)
 
-from resource.data_schema import MAX_SEGMENTS
-from src.processor import DEFAULT_OUTPUT_DIR, run_segment as _save_segment
-from src.utils.data_loader import load_segment
-from src.utils.output import print_stats
-from src.weather_phenom_grid_12h_plugin import WeatherPhenomGrid12hPlugin
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from weather_phenom_grid_12h.resource.data_schema import MAX_SEGMENTS
+from weather_phenom_grid_12h.src.processor import DEFAULT_OUTPUT_DIR, run_segment as _save_segment
+from weather_phenom_grid_12h.src.utils.data_loader import load_segment
+from weather_phenom_grid_12h.src.utils.output import print_stats
+from weather_phenom_grid_12h.src.weather_phenom_grid_12h_plugin import WeatherPhenomGrid12hPlugin
 from utils.merge_params import merge_params
 from utils.multipro_plugin import SimpleParallelTool
 
@@ -134,7 +144,7 @@ def _as_times(init_times) -> List[str]:
 
 @merge_params(section="process", casters={"seg_range": "int_tuple"}, anchor=__file__)
 def process(
-    init_times=None,
+    init_times: Optional[List[str]] = None,
     output_dir: str = "./PHENOM",
     seg_range: tuple = None,
     max_seg_workers: int = 3,

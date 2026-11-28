@@ -12,11 +12,18 @@ _SRC_DIR = os.path.join(_ROOT_DIR, "src")
 for _p in (_ROOT_DIR, _SRC_DIR):
     if _p in sys.path:
         sys.path.remove(_p)
-for _p in (_SRC_DIR, _ROOT_DIR):
-    sys.path.insert(0, _p)
+sys.path.insert(0, _ROOT_DIR)
 
 from utils.merge_params import merge_params
-from utils.util_env import get_merge_params, get_repo_root, get_resolved_paths, set_main_ini
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from grid_stat_merge.src.utils.util_env import get_merge_params, get_repo_root, get_resolved_paths, set_main_ini
 
 
 def _abs_repo(path):
@@ -74,8 +81,8 @@ def process(
     _ = log_file
     import meteva.base as meb
 
-    from grid_stat_merge import GridStatMergePlugin
-    from runner import _read_grid, _read_sta, _read_terr
+    from grid_stat_merge.src.grid_stat_merge import GridStatMergePlugin
+    from grid_stat_merge.src.runner import _read_grid, _read_sta, _read_terr
 
     grid_path = _abs_repo(grid_path) or paths["grid_path"]
     sta_path = _abs_repo(sta_path) or paths["sta_path"]

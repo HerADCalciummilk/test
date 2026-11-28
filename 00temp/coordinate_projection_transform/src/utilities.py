@@ -160,7 +160,7 @@ def _xy_concat(x, y):
     #将meshgrid形式的x,y, 转化为散点数组形式
     return(np.concatenate([x.reshape(-1,1), y.reshape(-1,1)], axis=1))
 
-def _near_value_kdtree(value, distance, near_distance=10000, def_val=np.NaN):
+def _near_value_kdtree(value, distance, near_distance=10000, def_val=np.nan):
     #最邻近法,最大距离10000m
     dis_near = distance.copy()
     dis_near[dis_near>near_distance] = -1
@@ -169,10 +169,10 @@ def _near_value_kdtree(value, distance, near_distance=10000, def_val=np.NaN):
     nearest[dis_near>=0] = value[:,0][dis_near>=0]    
     return(nearest)
 
-def _IDW_value_kdtree(value, distance, near_distance=20000, def_val=np.NaN):
+def _IDW_value_kdtree(value, distance, near_distance=20000, def_val=np.nan):
     #反距离权重插值，最大距离20000m
     dis_idw = distance.copy()
-    dis_idw[dis_idw>near_distance] = np.NaN
+    dis_idw[dis_idw>near_distance] = np.nan
     weight = 1/np.square(dis_idw)
     total_weight = np.nansum(weight,axis=1)
     idw = np.nansum(value * weight,axis=1)/total_weight
@@ -182,7 +182,7 @@ def _IDW_value_kdtree(value, distance, near_distance=20000, def_val=np.NaN):
     return(idw)
 
 
-def interp_lambert2lonlat_kdtree(xy0, xy1, data0, def_val=np.NaN,
+def interp_lambert2lonlat_kdtree(xy0, xy1, data0, def_val=np.nan,
                                 nearNum=3, nearDistance=20000):
     ##将data_lambert数据插值至lonlat网格点,kdtree寻找最邻近
     ##nearNum：每个点最邻近n个点； nearDistance：取邻近点时的最大距离

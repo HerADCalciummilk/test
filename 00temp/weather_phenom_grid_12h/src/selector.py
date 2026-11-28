@@ -10,7 +10,7 @@
 """
 import numpy as np
 
-from resource.weather_config import WEATHER_INFLUENCE_LEVEL, is_mutually_exclusive
+from weather_phenom_grid_12h.resource.weather_config import WEATHER_INFLUENCE_LEVEL, is_mutually_exclusive
 
 # 按影响级从高到低排列的电码列表（影响级数字越小，优先级越高）
 SORTED_CODES = sorted(

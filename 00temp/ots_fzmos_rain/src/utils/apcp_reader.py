@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from utils.source_reader import SourceField, read_source_field
+from ots_fzmos_rain.src.utils.source_reader import SourceField, read_source_field
 
 
 def read_rain12_from_apcp(

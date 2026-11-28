@@ -6,20 +6,21 @@
 
 在本包目录执行::
 
-    python cli/ens_nbhood_iterate_with_mask.py --input-data-path PATH --mask-path PATH --coord-for-masking level --radii 10000
-    python -m cli.ens_nbhood_iterate_with_mask --input-data-path PATH --mask-path PATH --coord-for-masking level --radii 10000
+    python -m cli ens_nbhood_iterate_with_mask input_data_path=PATH mask_path=PATH coord_for_masking=level radii=10000
 
 Python::
 
-    from cli.ens_nbhood_iterate_with_mask import EnsNbhoodIterateWithMaskCli
-    EnsNbhoodIterateWithMaskCli.call(input_data_path="PATH", mask_path="PATH", coord_for_masking="level", radii=[10000])
+    from cli.ens_nbhood_iterate_with_mask_cli import process
+    process(input_data_path="PATH", mask_path="PATH", coord_for_masking="level", radii=[10000])
+
+``radii`` 有多个半径时，命令行用逗号分隔，如 ``radii=10000,20000``。
 """
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Optional
 
 import numpy as np
 import xarray as xr
@@ -69,12 +70,12 @@ def process(
     input_data_path: str,
     mask_path: str,
     coord_for_masking: str,
-    radii: Sequence[float],
+    radii: list[float],
     weights_path: Optional[str] = None,
     output_path: Optional[str] = None,
     *,
     neighbourhood_shape: str = "square",
-    lead_times: Optional[Sequence[int]] = None,
+    lead_times: Optional[list[int]] = None,
     area_sum: bool = False, config=None) -> xr.DataArray:
     """执行“按掩码层迭代”的邻域处理。
 

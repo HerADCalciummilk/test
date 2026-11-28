@@ -1,6 +1,6 @@
 
-from utils.point_data import PointData
-from utils.scatter_data import ScatterData
+from frequency_matching_rain03.src.utils.point_data import PointData
+from frequency_matching_rain03.src.utils.scatter_data import ScatterData
 
 class LineData:
     def __init__(self, *args):

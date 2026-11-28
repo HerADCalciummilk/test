@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from utils.types import GridData, PointData, ScatterData
+from frequency_matching_rain01.src.utils.types import GridData, PointData, ScatterData
 from .spatial_analysis import SpatialAnalysis
 
 

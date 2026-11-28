@@ -13,9 +13,9 @@ sys.path.insert(0, str(root / "interpolation_grid_grid" / "src"))
 sys.path.insert(0, str(root / "interpolation_grid_grid"))
 sys.path.insert(0, str(root))
 
-from interp_gg_linear_plugin import InterpGgLinear  # noqa: E402
-from interp_gg_nearest_plugin import InterpGgNearest  # noqa: E402
-from interp_gg_landsea_plugin import InterpGgLandSea  # noqa: E402
+from interpolation_grid_grid.src.interp_gg_linear_plugin import InterpGgLinear  # noqa: E402
+from interpolation_grid_grid.src.interp_gg_nearest_plugin import InterpGgNearest  # noqa: E402
+from interpolation_grid_grid.src.interp_gg_landsea_plugin import InterpGgLandSea  # noqa: E402
 
 
 def stats(a, b, name: str) -> None:

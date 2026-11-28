@@ -5,8 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import runner
-from utils.util_paths import repo_root
+import frequency_matching_rain01.src.runner as runner
+from frequency_matching_rain01.src.utils.util_paths import repo_root
 
 
 def test_load_path_configs_from_resource():

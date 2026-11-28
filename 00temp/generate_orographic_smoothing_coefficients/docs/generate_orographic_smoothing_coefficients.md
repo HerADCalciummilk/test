@@ -1,5 +1,9 @@
 # generate_orographic_smoothing_coefficients 算法说明
 
+## 算法实现原理
+
+相邻格点的地形梯度越大，递归滤波使用的平滑系数越大。未归一化系数是梯度绝对值的 `power` 次方，再线性缩放到给定的最小、最大系数之间。掩码可以把整区或边界系数置零。
+
 ## 1. 模块功能概述
 
 `generate_orographic_smoothing_coefficients/src/generate_orographic_smoothing_coefficients.py`
@@ -93,29 +97,28 @@ coeff_x, coeff_y = OrographicSmoothingCoefficients().process(orography)
 
 ## 6. CLI
 
-示例脚本：
+在本包目录运行（统一入口 `cli/generate_orographic_smoothing_coefficients_cli.py`，由 `@merge_params` 装饰的 `process`）：
 
 ```bash
-# 包根目录子命令
-python -m cli smoothing
+# 按 resource/conf.ini 默认参数运行
+python -m cli
 
-# 或直接运行脚本
-python generate_orographic_smoothing_coefficients/cli/dsc_generate_orographic_smoothing_coefficients.py
+# 命令行 key=value 覆盖参数
+python -m cli orography_path=PATH output_path=PATH
 ```
 
 默认读取：
 
 - `test_data/cli_inputs/input_orography_meb.nc`
-- 写出：`test_data/cli_outputs/cli_basic_result_x.nc` 与 `…_y.nc`（由 `--output-path` 前缀推导）
+- 写出：`test_data/cli_outputs/cli_basic_result_x.nc` 与 `…_y.nc`（由 `output_path` 前缀推导）
 
 业务调用示例：
 
 ```python
 import meteva_base as meb
-from generate_orographic_smoothing_coefficients.cli.dsc_generate_orographic_smoothing_coefficients import (
+from generate_orographic_smoothing_coefficients.cli.generate_orographic_smoothing_coefficients_cli import (
     process,
     paired_output_paths,
-    # 或: DscGenerateOrographicSmoothingCoefficientsCli.call(...)
 )
 
 coeff_x, coeff_y = process(

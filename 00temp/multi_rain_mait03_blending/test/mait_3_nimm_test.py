@@ -15,7 +15,7 @@ for _p in reversed(_ordered):
 os.chdir(_ROOT)
 
 import pandas as pd
-import mait_3h
+import multi_rain_mait03_blending.src.mait_3h as mait_3h
 
 """
 3 小时多模式降水自适应集成（TS 加权 → 频率匹配 → Cressman）。

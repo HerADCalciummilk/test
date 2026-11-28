@@ -13,7 +13,7 @@ import datetime
 import numpy as np
 import meteva_base as meb
 import os
-from utils.util_new import copy_data, data0_str, read_float_val_from_bin, get_log, GridData
+from multi_rain_mait03_blending.src.utils.util_new import copy_data, data0_str, read_float_val_from_bin, get_log, GridData
 
 
 def _emit_miss(kind, path, extra=""):

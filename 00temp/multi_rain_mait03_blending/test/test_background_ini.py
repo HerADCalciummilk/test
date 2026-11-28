@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 from pathlib import Path
 
-from mait_3_plugin_util import _analysis_background_ini
-from utils.util_env import get_resolved_paths, get_repo_root
+from multi_rain_mait03_blending.src.mait_3_plugin_util import _analysis_background_ini
+from multi_rain_mait03_blending.src.utils.util_env import get_resolved_paths, get_repo_root
 
 
 def test_analysis_background_ini_reads_resource_file():

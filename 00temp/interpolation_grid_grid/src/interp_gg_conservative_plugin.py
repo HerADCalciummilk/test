@@ -19,7 +19,7 @@ from typing import Optional
 import meteva_base as meb
 import numpy as np
 
-from utils.area_weighted import (
+from interpolation_grid_grid.src.utils.area_weighted import (
     apply_area_weighted,
     build_area_weighted_weights,
     contiguous_bounds_1d,

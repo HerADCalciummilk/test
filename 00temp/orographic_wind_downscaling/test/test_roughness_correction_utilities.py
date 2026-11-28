@@ -1,10 +1,9 @@
 import numpy as np
 import pytest
 
-from orographic_wind_downscaling.src.wind_downscaling import (
+from orographic_wind_downscaling.src.orographic_wind_downscaling_util_plugin import (
     RoughnessCorrectionUtilities,
     RMDI,
-    Z0M_SEA,
 )
 
 

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import numpy as np
 
-from src.fast_refine_interp_util_plugin import dem_interp_scalar
+from orographic_nwp_3d_downscaling.src.fast_refine_interp_util_plugin import dem_interp_scalar
 
 from cli.orographic_nwp_3d_downscaling_cli import process
-from src.fast_refine_interp_plugin import (
+from orographic_nwp_3d_downscaling.src.fast_refine_interp_plugin import (
     BestEtaPlugin,
     MaxMinPlugin,
     SpatialInterpPlugin,

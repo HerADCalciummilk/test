@@ -17,32 +17,40 @@ if MODULE_DIR not in sys.path:
     sys.path.insert(0, MODULE_DIR)
 if core_path not in sys.path:
     sys.path.insert(0, core_path)
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
 try:
     from .para_ini import _load_fast_refine_sections
 except ImportError:
-    from para_ini import _load_fast_refine_sections
+    from orographic_nwp_3d_downscaling.src.para_ini import _load_fast_refine_sections
 # =====================================================================================================
 
-import core.Module_MyFunction      as MMyfun
-import core.Module_Arguments       as MArg
-import core.Module_Global_Variable as MGV
-import core.Module_Station         as MSite
-import core.Module_Obs_DataBase    as MObsDB
-import core.Module_Model_Info      as MModel
-import core.Module_3PreProcess     as M3PrePro
-import core.Module_Interp_dem5     as MInterp3d
-import core.Module_Diagnosis       as MDiag
+import orographic_nwp_3d_downscaling.src.core.Module_MyFunction as MMyfun
+import orographic_nwp_3d_downscaling.src.core.Module_Arguments as MArg
+import orographic_nwp_3d_downscaling.src.core.Module_Global_Variable as MGV
+import orographic_nwp_3d_downscaling.src.core.Module_Station as MSite
+import orographic_nwp_3d_downscaling.src.core.Module_Obs_DataBase as MObsDB
+import orographic_nwp_3d_downscaling.src.core.Module_Model_Info as MModel
+import orographic_nwp_3d_downscaling.src.core.Module_3PreProcess as M3PrePro
+import orographic_nwp_3d_downscaling.src.core.Module_Interp_dem5 as MInterp3d
+import orographic_nwp_3d_downscaling.src.core.Module_Diagnosis as MDiag
 #import core.Module_Micaps_RW       as MMICPS
-import core.mdl_obs_path           as Mmop
+import orographic_nwp_3d_downscaling.src.core.mdl_obs_path as Mmop
 
 
 # =============================================================================
 # 新增：纯函数入口（无任何parser，完全通过参数调用）
 # =============================================================================
 try:
-    from .util_plugin import _append_optional_pylib, _infer_root_path, _split_model_region
+    from .orographic_nwp_3d_downscaling_util_plugin import _append_optional_pylib, _infer_root_path, _split_model_region
 except ImportError:
-    from util_plugin import _append_optional_pylib, _infer_root_path, _split_model_region
+    from orographic_nwp_3d_downscaling.src.orographic_nwp_3d_downscaling_util_plugin import _append_optional_pylib, _infer_root_path, _split_model_region
 
 
 def run_fast_refine(debug=0, update=0, operation="i", begin_date=None,

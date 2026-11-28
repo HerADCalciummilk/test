@@ -13,9 +13,17 @@ for _path in (str(_SRC), str(_ROOT)):
         sys.path.insert(0, _path)
 
 from utils.base_plugin import BasePlugin
-from fy4agri.metadata import CHANNELS, attr_scalar, common_attrs, parse_channels
-from fy4agri.projection import latlon_to_fy4_grid
-from fy4agri.reader import read_calibrated_channel, sample_to_latlon
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from fy4b_argi_l1_decoder.src.fy4agri.metadata import CHANNELS, attr_scalar, common_attrs, parse_channels
+from fy4b_argi_l1_decoder.src.fy4agri.projection import latlon_to_fy4_grid
+from fy4b_argi_l1_decoder.src.fy4agri.reader import read_calibrated_channel, sample_to_latlon
 
 
 class FY4LatLonChannelPlugin(BasePlugin):

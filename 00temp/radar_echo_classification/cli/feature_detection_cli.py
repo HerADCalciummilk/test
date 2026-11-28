@@ -6,13 +6,12 @@
 
 在本包目录执行::
 
-    python cli/feature_detection_main.py --field-data-path PATH [--output-path PATH]
-    python -m cli.feature_detection_main --field-data-path PATH
+    python -m cli feature_detection field_data_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.feature_detection_main import FeatureDetectionMainCli
-    FeatureDetectionMainCli.call(field_data_path="PATH")
+    from cli.feature_detection_cli import process
+    process(field_data_path="PATH")
 """
 
 from __future__ import annotations

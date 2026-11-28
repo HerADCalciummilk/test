@@ -2,9 +2,9 @@
 """频率匹配与工具函数单元测试。"""
 import numpy as np
 
-from utils.types import GridData
-from proc import FrequencyMatch
-from utils.string_process import date_replace
+from frequency_matching_rain01.src.utils.types import GridData
+from frequency_matching_rain01.src.proc import FrequencyMatch
+from frequency_matching_rain01.src.utils.string_process import date_replace
 from datetime import datetime
 
 

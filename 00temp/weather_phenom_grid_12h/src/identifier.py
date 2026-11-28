@@ -6,7 +6,7 @@
 """
 import numpy as np
 
-from resource.weather_config import (
+from weather_phenom_grid_12h.resource.weather_config import (
     RAIN_THRESHOLDS, SNOW_THRESHOLDS,
     THUNDER_RAIN_THRESH, HAIL_RAIN_THRESH, SLEET_THRESH, FRZRAIN_THRESH,
     FINE_PRECIP_THRESH,

@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 import meteva_base as meb
 
-from interp_sg_idw_plugin import InterpSgIdw
-from interp_sg_plugin import InterpSg
+from interpolation_station_grid.src.interp_sg_idw_plugin import InterpSgIdw
+from interpolation_station_grid.src.interp_sg_plugin import InterpSg
 
 
 def _make_sta():
@@ -99,9 +99,9 @@ def test_gaussian_and_cressman_construct():
 # ---------------------------------------------------------------------------
 # 完整性：参数覆盖、默认值、全方法 × reprocess 与直接子插件结果一致
 # ---------------------------------------------------------------------------
-from interp_sg_cressman_plugin import InterpSgCressman  # noqa: E402
-from interp_sg_gaussian_plugin import InterpSgGaussian  # noqa: E402
-from interp_sg_kriging import InterpSgKriging  # noqa: E402
+from interpolation_station_grid.src.interp_sg_cressman_plugin import InterpSgCressman  # noqa: E402
+from interpolation_station_grid.src.interp_sg_gaussian_plugin import InterpSgGaussian  # noqa: E402
+from interpolation_station_grid.src.interp_sg_kriging import InterpSgKriging  # noqa: E402
 
 _SUB_PLUGINS = {
     "idw": InterpSgIdw,

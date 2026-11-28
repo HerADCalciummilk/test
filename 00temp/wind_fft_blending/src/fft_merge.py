@@ -3,6 +3,6 @@
 try:
     from .wind_fft_blending_plugin import FFTMergePlugin
 except ImportError:
-    from wind_fft_blending_plugin import FFTMergePlugin
+    from wind_fft_blending.src.wind_fft_blending_plugin import FFTMergePlugin
 
 __all__ = ["FFTMergePlugin"]

@@ -9,7 +9,7 @@ def test_process_is_module_entry_with_runtime_args():
     from pathlib import Path
 
     import cli.frequency_matching_rain24_cli as entry
-    from interpolation import bilinear_interp, mesh_val
+    from frequency_matching_rain24.src.interpolation import bilinear_interp, mesh_val
     from utils.merge_params import merge_params
 
     source = Path(entry.__file__).read_text(encoding="utf-8")

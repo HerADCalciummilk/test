@@ -8,10 +8,18 @@
 import os
 import sys
 
-from utils.config import *
-from interpolation import bilinear_interp, mesh_val  # 原主程序的双线性；nowcast 主程序会传入项目实现
-from cal_optical_flow import OpticalFlow, Lagrangian  # correct_tp_24h 的光流；nowcast 主程序会传入项目实现
-from cal_frequency_match import FrequencyMatch
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.utils.config import *
+from frequency_matching_rain24.src.interpolation import bilinear_interp, mesh_val  # 原主程序的双线性；nowcast 主程序会传入项目实现
+from frequency_matching_rain24.src.cal_optical_flow import OpticalFlow, Lagrangian  # correct_tp_24h 的光流；nowcast 主程序会传入项目实现
+from frequency_matching_rain24.src.cal_frequency_match import FrequencyMatch
 
 _SG_SRC = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "interpolation_station_grid", "src")

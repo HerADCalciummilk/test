@@ -17,7 +17,7 @@ import meteva_base as meb
 from numpy import ndarray
 
 from generate_derived_solar_fields.utils.base_plugin import BasePlugin
-from generate_derived_solar_fields.src.util_plugin import (
+from generate_derived_solar_fields.src.utils.solar import (
     DAYS_IN_YEAR,
     MINUTES_IN_HOUR,
     SECONDS_IN_MINUTE,

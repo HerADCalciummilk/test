@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from mait_3h import process, process_single, process_multi
+from multi_rain_mait03_blending.src.mait_3h import process, process_single, process_multi
 
 
 def test_process_serial_dispatches_each_time_input(monkeypatch):
@@ -8,7 +8,7 @@ def test_process_serial_dispatches_each_time_input(monkeypatch):
     def fake_single(*args, **kwargs):
         calls.append(kwargs["param"]["time_input"])
 
-    monkeypatch.setattr("mait_3h.process_single", fake_single)
+    monkeypatch.setattr("multi_rain_mait03_blending.src.mait_3h.process_single", fake_single)
     process(
         time_inputs=["202503092000", "202503100800"],
         is_multi=False,
@@ -28,7 +28,7 @@ def test_process_multi_uses_parallel_tool(monkeypatch):
         def process(self, parallel_params):
             seen["params"] = parallel_params
 
-    monkeypatch.setattr("mait_3h.SimpleParallelTool", _FakeTool)
+    monkeypatch.setattr("multi_rain_mait03_blending.src.mait_3h.SimpleParallelTool", _FakeTool)
     process(
         time_inputs=["202503092000", "202503100800"],
         is_multi=True,

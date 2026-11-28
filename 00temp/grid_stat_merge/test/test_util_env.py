@@ -2,7 +2,7 @@
 """util_env 路径与参数解析。"""
 from pathlib import Path
 
-from utils.util_env import get_merge_params, get_repo_root, get_resolved_paths
+from grid_stat_merge.src.utils.util_env import get_merge_params, get_repo_root, get_resolved_paths
 
 
 def test_repo_root_is_package_root():

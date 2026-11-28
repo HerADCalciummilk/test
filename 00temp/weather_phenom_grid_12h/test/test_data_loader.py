@@ -10,9 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np
 from unittest.mock import patch, MagicMock
-from src.utils.data_loader import load_segment
-from resource.data_schema import get_segment_fh
-from resource.data_schema import VARS_240H, VARS_72H
+from weather_phenom_grid_12h.src.utils.data_loader import load_segment
+from weather_phenom_grid_12h.resource.data_schema import get_segment_fh
+from weather_phenom_grid_12h.resource.data_schema import VARS_240H, VARS_72H
 
 
 # ══════════════════════════════════════════════════════════
@@ -65,7 +65,7 @@ def test_load_segment_basic():
     """加载seg=1，mock返回全1数组，验证输出shape和类型"""
     S = (3, 4)
 
-    from src.utils import data_loader
+    from weather_phenom_grid_12h.src.utils import data_loader
     with patch.object(data_loader, "_read_one") as mock_read:
         mock_read.return_value = (
             np.ones(S, dtype=np.float32),
@@ -86,7 +86,7 @@ def test_load_segment_72h_fill_zero():
     """seg=7 超出72h，72h变量应全填0"""
     S = (3, 4)
 
-    from src.utils import data_loader
+    from weather_phenom_grid_12h.src.utils import data_loader
     with patch.object(data_loader, "_read_one") as mock_read:
         def _mock(var, init, fh):
             if var in VARS_72H and fh > 72:
@@ -107,7 +107,7 @@ def test_load_segment_72h_fill_zero():
 
 def test_load_segment_all_missing():
     """所有文件缺失 → shape=None"""
-    from src.utils import data_loader
+    from weather_phenom_grid_12h.src.utils import data_loader
     with patch.object(data_loader, "_read_one", return_value=(None, None, None)):
         dd, shape, lat, lon = load_segment("2026030100", 1)
 

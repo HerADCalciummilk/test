@@ -46,19 +46,27 @@ import multiprocessing as mp
 import os
 import sys, time
 import numpy as np
-from utils.types import FileFlag, GridData, LineData, PointData, ScatterData
-from proc import (
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain01.src.utils.types import FileFlag, GridData, LineData, PointData, ScatterData
+from frequency_matching_rain01.src.proc import (
     Ensemble,
     FrequencyMatch,
     OpticalFlow,
     RainExtrapolation,
     SpatialAnalysis,
 )
-from utils.log import Log
+from frequency_matching_rain01.src.utils.log import Log
 from utils.multipro_plugin import SimpleParallelTool
-from utils.string_process import date_replace
-from utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides, set_main_ini
-from utils.util_paths import repo_root
+from frequency_matching_rain01.src.utils.string_process import date_replace
+from frequency_matching_rain01.src.utils.util_env import clear_call_overrides, get_resolved_paths, set_call_overrides, set_main_ini
+from frequency_matching_rain01.src.utils.util_paths import repo_root
 
 # 分块内频率匹配用的实况等级表（mm）
 FACT_LEVEL = [

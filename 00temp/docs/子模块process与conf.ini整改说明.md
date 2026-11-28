@@ -53,7 +53,7 @@
 1. **复制自旧 ini**：内容与原默认文件一致，只是默认路径改为 `resource/conf.ini`；旧文件仍可显式传入。
 2. **新建空配置**：`[process]` 键默认留空，不覆盖代码默认值，不改变算法结果。
 3. **算法核心计算未改**；本次只动入口命名、默认配置路径，以及 `config` 解析能力。
-4. **CLI 抽出撤回**：原先没有模块级 `process` 入口、仅从 CliBase.`run` 机械抽出的包，已把逻辑折回 `run`，避免与插件类 `process` 或算法入口混淆。这些包仍保留 `resource/conf.ini` 与 `--config`。
+4. **CLI 抽出撤回**：原先没有模块级 `process` 入口、仅从 CliBase.`run` 机械抽出的包，已把逻辑折回 `run`，避免与插件类 `process` 或算法入口混淆。这些包仍保留 `resource/conf.ini` 与 `config=路径`。
 
 ## 撤回范围（从 CLI 抽出的假入口）
 

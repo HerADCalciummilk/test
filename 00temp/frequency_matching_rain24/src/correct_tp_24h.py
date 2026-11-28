@@ -28,10 +28,18 @@ for _p in (_ROOT_DIR, _SRC_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from utils.config import *
+# 带包名导入需要 00temp 在 sys.path 上
+import sys as _sys
+from pathlib import Path as _Path
+
+_PKG_PARENT = str(_Path(__file__).resolve().parents[2])
+if _PKG_PARENT not in _sys.path:
+    _sys.path.append(_PKG_PARENT)
+
+from frequency_matching_rain24.src.utils.config import *
 from datetime import timedelta, datetime
-from utils.logger import logger
-from utils.util_env import (
+from frequency_matching_rain24.src.utils.logger import logger
+from frequency_matching_rain24.src.utils.util_env import (
     get_resolved_paths,
     get_runtime_config,
     get_default_is_multi,
@@ -45,12 +53,12 @@ from utils.multipro_plugin import SimpleParallelTool
 from dateutil.relativedelta import relativedelta
 from concurrent.futures import ThreadPoolExecutor
 
-from utils.data_save import *
-from interpolation import *
-from cal_optical_flow import Lagrangian, OpticalFlow
-from cal_similarity import similarity
-from cal_slice_tp import correct_by_opticalFlow
-from cal_frequency_match import FrequencyMatch
+from frequency_matching_rain24.src.utils.data_save import *
+from frequency_matching_rain24.src.interpolation import *
+from frequency_matching_rain24.src.cal_optical_flow import Lagrangian, OpticalFlow
+from frequency_matching_rain24.src.cal_similarity import similarity
+from frequency_matching_rain24.src.cal_slice_tp import correct_by_opticalFlow
+from frequency_matching_rain24.src.cal_frequency_match import FrequencyMatch
 
 _SG_SRC = os.path.normpath(os.path.join(_ROOT_DIR, "..", "interpolation_station_grid", "src"))
 if os.path.isdir(_SG_SRC) and _SG_SRC not in sys.path:

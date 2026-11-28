@@ -16,18 +16,18 @@ import numpy as np
 import pandas as pd
 import meteva.base as meb
 
-from cal_optical_flow import Lagrangian as LagOld
-from cal_optical_flow import OpticalFlow as FlowOld
-from cal_optical_flow_nowcast import Lagrangian as LagNew
-from cal_optical_flow_nowcast import OpticalFlow as FlowNew
-from correct_tp_24h_nowcast import clip_slice_neighborhood
+from frequency_matching_rain24.src.cal_optical_flow import Lagrangian as LagOld
+from frequency_matching_rain24.src.cal_optical_flow import OpticalFlow as FlowOld
+from frequency_matching_rain24.src.cal_optical_flow_nowcast import Lagrangian as LagNew
+from frequency_matching_rain24.src.cal_optical_flow_nowcast import OpticalFlow as FlowNew
+from frequency_matching_rain24.src.correct_tp_24h_nowcast import clip_slice_neighborhood
 from interp_sg_plugin import InterpSg
-from interpolation import bilinear_interp as bilinear_old
-from interpolation import mesh_val as mesh_old
-from interpolation_gg_linear import bilinear_interp as bilinear_new
-from interpolation_gg_linear import mesh_val as mesh_new
-from interpolation_sg_cressman import GressManInterpolation as cressman_new
-from utils.data_proc import creat_M3_grd
+from frequency_matching_rain24.src.interpolation import bilinear_interp as bilinear_old
+from frequency_matching_rain24.src.interpolation import mesh_val as mesh_old
+from frequency_matching_rain24.src.interpolation_gg_linear import bilinear_interp as bilinear_new
+from frequency_matching_rain24.src.interpolation_gg_linear import mesh_val as mesh_new
+from frequency_matching_rain24.src.interpolation_sg_cressman import GressManInterpolation as cressman_new
+from frequency_matching_rain24.src.utils.data_proc import creat_M3_grd
 
 
 def _grid(values, slon, slat, res):

@@ -17,8 +17,8 @@ import datetime
 import numpy as np
 import meteva_base as meb
 import os
-from utils.util_new import copy_data, GridData, NcData, create_regular_background_grid
-from utils.util_context import RunContext
+from multi_rain_mait01_blending.src.utils.util_new import copy_data, GridData, NcData, create_regular_background_grid
+from multi_rain_mait01_blending.src.utils.util_context import RunContext
 
 
 def _analysis_background_ini(para_filepath):

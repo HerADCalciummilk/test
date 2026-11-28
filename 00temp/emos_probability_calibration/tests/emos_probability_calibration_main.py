@@ -29,8 +29,8 @@ DATA_DIR = _PKG / "test_data"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from emos_calibration import apply_emos, create_prob_template, train_emos
-from emos_grid import GRID_FORECAST_DIMS, GRID_MEMBER_DIM, normalize_grid_input
+from emos_probability_calibration.src.emos_calibration import apply_emos, create_prob_template, train_emos
+from emos_probability_calibration.src.emos_grid import GRID_FORECAST_DIMS, GRID_MEMBER_DIM, normalize_grid_input
 
 TRAINER_KWARGS = dict(
     distribution="norm",

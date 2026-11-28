@@ -12,7 +12,7 @@ for _p in _ordered:
 for _p in reversed(_ordered):
     sys.path.insert(0, _p)
 
-import mait_1h
+import multi_rain_mait01_blending.src.mait_1h as mait_1h
 
 if __name__ == "__main__":
     mait_1h.process(
