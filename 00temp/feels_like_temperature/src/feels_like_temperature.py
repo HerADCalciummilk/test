@@ -162,7 +162,38 @@ class FeelsLikeTemperature(BasePlugin):
         relative_humidity: Union[xr.DataArray, np.ndarray],
         pressure: Union[xr.DataArray, np.ndarray],
     ) -> Union[xr.DataArray, np.ndarray]:
-        """计算体感温度。DataArray 须带单位；ndarray 默认 ℃、m/s、分数、Pa。"""
+        """计算体感温度。DataArray 须带单位；ndarray 默认 ℃、m/s、分数、Pa。
+
+        单位处理约定如下：
+
+        - ``temperature``：``degC`` 或 ``K``；
+        - ``wind_speed``：``m s-1`` 或 ``km/h``；
+        - ``relative_humidity``：``1``（分数）或 ``%``；
+        - ``pressure``：``Pa``、``hPa`` 或 ``kPa``。
+        以上单位字符串须为 ``cf_units`` 可识别的 CF 写法。
+
+        对于 ``xarray.DataArray``，函数会先校验并规范化为标准六维网格，
+        并检查各场与温度场的空间/时效坐标是否一致；
+        对于 ``numpy.ndarray``，默认假定输入分别为摄氏度、米每秒、相对湿度分数和帕。
+
+        参数
+        ----------
+        temperature : xr.DataArray or np.ndarray
+            气温数据。
+        wind_speed : xr.DataArray or np.ndarray
+            10 米风速数据。
+        relative_humidity : xr.DataArray or np.ndarray
+            相对湿度数据。
+        pressure : xr.DataArray or np.ndarray
+            气压数据。
+
+        返回
+        -------
+        xr.DataArray or np.ndarray
+            若输入为 ``xarray.DataArray``，返回标准六维 ``xarray.DataArray``；
+            若输入为 ``numpy.ndarray``，返回 ``numpy.ndarray``。
+            输出温度单位与输入温度单位保持一致。
+        """
         t_template = _prepare_meb_inputs(temperature, wind_speed, relative_humidity, pressure)
 
         # 统一到 ℃、m/s、相对湿度分数、Pa
