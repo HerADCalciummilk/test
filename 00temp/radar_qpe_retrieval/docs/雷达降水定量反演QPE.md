@@ -9,7 +9,7 @@
 
 ## 算法功能
 
-该算法从 Py-ART 的定量降水估算逻辑迁移而来，面向雷达网格数据执行 QPE 降水率反演。算法以 `meteva_base.grid_data` 风格的 `xarray.DataArray` 为输入输出，支持反射率、KDP、比衰减和水凝物分类等多种雷达变量，输出降水率网格，通常单位为 `mm/h`。
+该算法从 Py-ART 的定量降水估算逻辑迁移而来，面向雷达网格数据执行 QPE 降水率反演；同包提供基数据解析、极坐标质控和六维经纬网格化（不依赖 cinrad / Py-ART），前处理输出直接作为 QPE 的输入。算法以 `meteva_base.grid_data` 风格的 `xarray.DataArray` 为输入输出，支持反射率、KDP、比衰减和水凝物分类等多种雷达变量，输出降水率网格，通常单位为 `mm/h`。
 
 ## 主要方法
 
@@ -27,26 +27,28 @@
 | 类型 | 路径 | 说明 |
 | --- | --- | --- |
 | 核心源码 | `src/qpe.py` | QPE 插件与算法函数（**meteva `grid_data` 网格**） |
-| 质控插件 | `src/radar_qc.py`、`src/polar_grid.py` | 极坐标质控 + 六维网格化 `PolarRadarQCPlugin` |
 | 内部工具 | `src/utils/_freq.py`、`src/utils/_grid.py` | 频率系数与网格重组装 |
-| 模块工具 | `utils/grid_gate_filter.py` | 旧 CREF 水平门控（已废弃，无主路径引用） |
 | 插件基类 | `utils/base_plugin.py` | BasePlugin / PostProcessingPlugin |
-| CLI | `cli/qpe.py` | QPE 统一入口（网格进、网格出；CliBase） |
-| CLI | `cli/radar_qc_cli.py` | 极坐标质控入口（基数据→质控网格；CliBase） |
-| CLI 库 | `cli/polar_qc.py`、`cli/cinrad_pyart_prep.py` | 质控编排函数、网格化/落盘、CINRAD→Py-ART |
-| 测试 | `test/` | 单元测试、插件、CLI、极坐标质控 |
-| 文档 | `docs/qpe.md` | 原始算法说明 |
+| CLI（主） | `cli/radar_qpe_retrieval_cli.py` | QPE 统一入口（网格进、网格出） |
+| CLI（次） | `cli/radar_qpe_retrieval_qc_cli.py`、`cli/radar_qpe_retrieval_grid_cli.py` | `cli=qc` 质控、`cli=grid` 无质控网格化 |
+| 插件 | `src/radar_qc.py`、`src/radar_grid.py` | `PolarRadarQCPlugin`、`RadarGridPlugin` |
+| 解析与网格工具 | `src/utils/standard_data.py`、`polar_grid.py`、`grid_2d.py` | 基数据解析、极坐标转经纬网格 |
+| 网格落盘 | `utils/grid_io.py` | `save_meteva_grid_to_netcdf` |
+| 测试 | `test/` | 单元测试、插件、CLI |
+| 文档 | `docs/qpe.md`、`docs/基数据质控与网格化.md` | QPE 原始算法说明；质控与网格化说明 |
 | notebook | `nbs/qpe.ipynb` | 示例 |
-| 资源 | `resource/` | 仅说明；样例在独立 testdata / 原目录 |
+| 资源 | `resource/` | `conf.ini`；`sample/` 为 ShowDoc 示例用数据（Z9010 基数据、DEM、CMPAS 实况，示例输出也写在此） |
 
-## 插件入口（两类，数据契约不同）
+## 插件入口
 
 | 插件 | 模块 | 输入 | 输出 |
 | --- | --- | --- | --- |
 | `QPEPlugin` | `src/qpe.py` | meteva 风格网格（REF/KDP 等） | 降水率网格 |
-| `PolarRadarQCPlugin` | `src/radar_qc.py` | Py-ART `Radar`（+ 可选 meb 高度网格 `dem`；网格化需 `cinrad_file`） | `PolarQCResult`：指定仰角 REF/KDP/A meb 六维场（可直接给 `QPEPlugin`）；无 `cinrad_file` 时仍返回 `Radar` + `GateFilter` |
+| `PolarRadarQCPlugin` | `src/radar_qc.py` | 基数据文件路径（可选 DEM） | 质控后 refl / kdp / att 六维网格 |
+| `RadarGridPlugin` | `src/radar_grid.py` | 基数据文件路径 | 无质控六维经纬网格 |
 
-质控在极坐标门点上做，插件内建六维网格化后交给 `QPEPlugin`。衰减环用 Z-PHI 估 `specific_attenuation` 并订正反射率（基数据无现成 A）。
+质控与网格化的说明见 `docs/基数据质控与网格化.md`。命令行：`python -m radar_qpe_retrieval`（QPE）、`cli=qc`（质控）、`cli=grid`（网格化）。
+
 
 `QPEPlugin` 通过 `method` 选择 `z`、`zpoly`、`kdp`、`a`、`zkdp`、`za`、`hydro`、`ztor` 等方法。
 

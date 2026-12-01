@@ -4,14 +4,13 @@
 # Distributed under the terms of the GPL V3 License.
 """QPE 命令行。
 
-在本包目录执行::
+在 ``00temp`` 目录执行（默认即本入口；质控 / 网格化次入口见 ``cli=qc`` / ``cli=grid``）::
 
-    python cli/qpe.py --method z --refl-path PATH [--output-path PATH]
-    python -m cli.qpe --method z --refl-path PATH
+    python -m radar_qpe_retrieval method=z refl_path=PATH [output_path=PATH]
 
 Python::
 
-    from cli.qpe import process
+    from radar_qpe_retrieval.cli.radar_qpe_retrieval_cli import process
     process(method="z", refl_path="PATH")
 """
 
@@ -132,7 +131,7 @@ def process(
     thresh_max = _over['thresh_max']
     output_path = _over['output_path']
     from radar_qpe_retrieval.src.qpe import QPEPlugin
-    from radar_qpe_retrieval.cli.polar_qc import save_meteva_grid_to_netcdf
+    from radar_qpe_retrieval.utils.grid_io import save_meteva_grid_to_netcdf
 
     refl = meb.read_griddata_from_nc(refl_path) if refl_path is not None else None
     kdp = meb.read_griddata_from_nc(kdp_path) if kdp_path is not None else None

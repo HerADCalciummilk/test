@@ -13,7 +13,7 @@ QPE 模块用于根据雷达反射率、KDP、比衰减和水凝物分类等网�
 |算法函数|直接调用某一个 QPE 算法，适合调试、验证和细粒度集成。|
 |`EstimateRainRate*` / `EstimateZtoR`|与算法函数一一对应的独立插件类，供 Python 或 CLI 封装调用。|
 |`QPEPlugin`|通过 `method` 统一分发到不同 QPE 算法（兼容旧用法）。|
-|CLI 应用|通过 `radar_qpe_retrieval/cli/qpe.py` 中的 Python 函数读取网格文件并输出 nc。|
+|CLI 应用|通过 `radar_qpe_retrieval/cli/radar_qpe_retrieval_cli.py` 中的 Python 函数读取网格文件并输出 nc。|
 
 ## 2. 输入输出约定
 
@@ -454,13 +454,13 @@ rain_rate_kdp = est_rain_rate_kdp(kdp)
 
 ## 7. CLI 应用
 
-CLI 入口位于 `radar_qpe_retrieval/cli/qpe.py`，当前仅保留统一函数 `process()`。
+CLI 入口位于 `radar_qpe_retrieval/cli/radar_qpe_retrieval_cli.py`，当前仅保留统一函数 `process()`。
 `process()` 内部会构造 `QPEPlugin(method=...)` 并完成参数转发、结果写盘。
 
 也可直接运行示例脚本（需先修改脚本底部路径与参数）：
 
 ```powershell
-python radar_qpe_retrieval/cli/qpe.py
+python radar_qpe_retrieval/cli/radar_qpe_retrieval_cli.py
 ```
 
 查看可用脚本列表：
@@ -472,7 +472,7 @@ python -m radar_qpe_retrieval.cli
 ### 7.1 统一入口签名
 
 ```python
-from radar_qpe_retrieval.cli.qpe import process
+from radar_qpe_retrieval.cli.radar_qpe_retrieval_cli import process
 
 result = process(
     method,
@@ -522,7 +522,7 @@ result = process(
 ### 7.4 使用示例（`cli_input`）
 
 ```python
-from radar_qpe_retrieval.cli.qpe import process
+from radar_qpe_retrieval.cli.radar_qpe_retrieval_cli import process
 
 # z
 process(
@@ -582,7 +582,7 @@ CLI 和插件类都假定输入已经是可用的 `meteva_base.grid_data`。如�
 |---|---|
 |`radar_qpe_retrieval/test/test_qpe.py`|算法函数级验证：`est_rain_rate_z`、`est_rain_rate_zpoly`、`est_rain_rate_kdp`、`est_rain_rate_a`、`est_rain_rate_zkdp`、`est_rain_rate_za`、`est_rain_rate_hydro`、`ZtoR`，包含公式一致性、默认参数与异常输入检查。|
 |`radar_qpe_retrieval/test/test_qpe_plugin.py`|插件级验证：`QPEPlugin` 对各 `method` 的分发是否正确、系数参数透传是否正确、缺少必需输入时是否抛出预期异常。|
-|`radar_qpe_retrieval/test/test_qpe_cli.py`|CLI 级验证：统一入口 `process` 在 `z/zpoly/kdp/zkdp/hydro/ztor` 多方法下与 `QPEPlugin` 结果一致；输入数据目录使用 `radar_qpe_retrieval/test_data/radar_qpe_retrieval/cli_input`。|
+|`radar_qpe_retrieval/test/test_qpe_cli.py`|CLI 级验证：统一入口 `process` 在 `z/zpoly/kdp/zkdp/hydro/ztor` 多方法下与 `QPEPlugin` 结果一致；输入均取自 `radar_qpe_retrieval/test_data/qpe/cli_input`；其中 Z9010 的 refl / kdp 体扫网格由 `test/conftest.py` 的 `z9010_inputs` 提供，文件缺失时用 `PolarRadarQCPlugin` 从 `test_data/qpe` 下的基数据生成并写回该目录。|
 
 最近一次本地回归：
 

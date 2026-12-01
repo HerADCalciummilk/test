@@ -1,36 +1,112 @@
 # -*- coding: utf-8 -*-
-"""极坐标雷达质控插件（Py-ART ``Radar`` + ``GateFilter`` + meb 网格）。
+"""极坐标雷达质控插件（纯 numpy / scipy；不依赖 Py-ART、cinrad）。
 
 职责边界
 --------
-- 本模块：吃内存中的 ``Radar`` 与可选 DEM 高度网格，产出 ``GateFilter``、
-  写回各场掩膜，并（在提供 ``cinrad_file`` 时）将质控后要素六维网格化，
-  得到可直接供 ``QPEPlugin`` 使用的 meb 场。
-- 不读基数据 / DEM 文件；路径 I/O 在 ``cli.polar_qc``。
+- 本模块：吃基数据文件路径（内部用 ``src.utils.standard_data.StandardDataLite``
+  解析）与可选 DEM 高度网格，逐仰角在极坐标上做质控，产出各仰角的剔除掩膜与质控后要素场，并
+  将要素六维网格化，得到可直接供 ``QPEPlugin`` 使用的 meb 场。
+- 质控算子（纹理、斑点、Z-PHI 衰减、DEM 波束遮挡）与读入 / 网格化步骤都是
+  ``PolarRadarQCPlugin`` 的方法；六维网格化的共用底层在 ``src/utils/polar_grid.py``。
+- 不读文件；路径 I/O 在 ``cli``。
 
-质控环顺序（与业务约定一致）
-----------------------------
-无效库 / 天线过渡 → 反射率阈值 → ρhv →（可选）ZDR →
+数据结构
+--------
+``PolarSweep``：单个仰角的极坐标扫描。各要素是同形 ``(nrays, ngates)`` 的
+``float32`` 数组，**缺测用 NaN**（取代 Py-ART 的 ``MaskedArray`` + ``GateFilter``）。
+剔除掩膜是同形 bool 数组（True=剔除）。
+
+质控环顺序（与业务约定一致，复刻自原 Py-ART 链路）
+---------------------------------------------------
+无效库 → 反射率阈值 → ρhv →（可选）ZDR →
 ΦDP/KDP 沿径向纹理 →（可选）DEM 波束遮挡 →
-（可选）衰减：估比衰减 A + 订正 Z → 斑点剔除 → 六维网格化。
+（可选）衰减：Z-PHI 估比衰减 A + 订正 Z → 斑点剔除 → 掩膜写回（剔除库点置 NaN）→ 六维网格化。
 
-衰减环为**订正**（改数值 / 新增场），不是 GateFilter 剔除。
-基数据通常无现成 A；本环用 Z-PHI 估 ``specific_attenuation``，
-供后续 QPE ``method=a/za/hydro``，并把路径衰减补回反射率。
+与 Py-ART 的有意差异
+--------------------
+- 纹理与衰减平滑**忽略缺测库点**（Py-ART 的 ``texture_along_ray`` /
+  ``smooth_masked`` 用 ``as_strided`` 取窗，会丢掉掩膜、读到缺测库点底层的无意义数值）。
+- 衰减的冻结层截止库按**逐径向**库点海拔判定（Py-ART 用整层名义仰角）。
+- 没有天线过渡段（``exclude_transition``）：标准格式基数据无该元数据，原链路中也未生效。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import warnings
+from dataclasses import dataclass, field
 from typing import Sequence
 
 import numpy as np
 import xarray as xr
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy import ndimage
+from scipy.integrate import cumulative_trapezoid
 
-from radar_qpe_retrieval.src.polar_grid import (
-    DEFAULT_QPE_GRID_FIELDS,
-    gridify_radar_fields,
+from radar_qpe_retrieval.src.utils.polar_grid import (
+    layers_to_meteva_volume,
+    radar_frequency_hz,
+    select_grid_level,
 )
+from radar_qpe_retrieval.src.utils.standard_data import StandardDataLite
 from radar_qpe_retrieval.utils.base_plugin import BasePlugin
+
+# 基数据产品名 → 扫描场名
+PRODUCT_FIELDS = {
+    "REF": "reflectivity",
+    "ZDR": "differential_reflectivity",
+    "PHI": "differential_phase",
+    "KDP": "specific_differential_phase",
+    "RHO": "cross_correlation_ratio",
+}
+_ZPHI_COEFFS = {
+    "S": (0.02, 0.64884),
+    "C": (0.08, 0.64884),
+    "X": (0.31916, 0.64884),
+}
+_DEFAULT_MASK_FIELDS = (
+    "reflectivity",
+    "specific_differential_phase",
+    "cross_correlation_ratio",
+    "specific_attenuation",
+    "corrected_reflectivity",
+)
+
+# 质控后极坐标场名 → (meteva 变量名, 单位)
+FIELD_META = {
+    "reflectivity": ("reflectivity", "dBZ"),
+    "reflectivity_uncorrected": ("reflectivity_uncorrected", "dBZ"),
+    "specific_differential_phase": ("specific_differential_phase", "deg/km"),
+    "cross_correlation_ratio": ("cross_correlation_ratio", "1"),
+    "differential_reflectivity": ("differential_reflectivity", "dB"),
+    "differential_phase": ("differential_phase", "deg"),
+    "specific_attenuation": ("specific_attenuation", "dB/km"),
+    "corrected_reflectivity": ("corrected_reflectivity", "dBZ"),
+    "path_integrated_attenuation": ("path_integrated_attenuation", "dB"),
+}
+
+# QPE 常用输出场（插件默认网格化这些）
+DEFAULT_QPE_GRID_FIELDS = (
+    "reflectivity",
+    "specific_differential_phase",
+    "specific_attenuation",
+)
+
+
+@dataclass
+class PolarSweep:
+    """单个仰角的极坐标扫描（要素缺测为 NaN）。"""
+
+    tilt: int
+    elevation_deg: float
+    azimuth: np.ndarray  # (nrays,) 度
+    range_m: np.ndarray  # (ngates,) 米，门中心斜距
+    gate_lon: np.ndarray  # (nrays, ngates)
+    gate_lat: np.ndarray
+    gate_alt_m: np.ndarray  # 海拔（米，含站高）
+    fields: dict = field(default_factory=dict)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.gate_lon.shape
 
 
 @dataclass
@@ -41,8 +117,10 @@ class PolarQCResult:
     ----------
     refl, kdp, att :
         指定仰角的 meb 六维单层网格；缺场时为 ``None``。
-    radar, gatefilter :
-        写回掩膜后的极坐标体扫与门控。
+    sweeps :
+        质控后的各仰角极坐标扫描（含新增的衰减相关场）。
+    excluded :
+        各仰角剔除掩膜（True=剔除），与 ``sweeps`` 一一对应。
     volumes :
         各场完整体扫六维网格（``level`` = 各仰角）。
     """
@@ -50,200 +128,20 @@ class PolarQCResult:
     refl: xr.DataArray | None
     kdp: xr.DataArray | None
     att: xr.DataArray | None
-    radar: object
-    gatefilter: object
+    sweeps: list
+    excluded: list
     volumes: dict
-
-# 写回掩膜时只动 QPE 主路径用到的场。
-# 部分体扫里速度等场射线数与 GateFilter 不一致，默认跳过以免报错。
-_DEFAULT_MASK_FIELDS = (
-    "reflectivity",
-    "specific_differential_phase",
-    "cross_correlation_ratio",
-    "specific_attenuation",
-    "corrected_reflectivity",
-)
-
-
-def apply_gatefilter_to_radar_fields(
-    radar,
-    gatefilter,
-    field_names: Sequence[str] | None = None,
-    *,
-    skip_mismatched: bool = True,
-):
-    """将 ``GateFilter`` 排除门点并入各场的 ``MaskedArray`` 掩膜（就地修改）。
-
-    Parameters
-    ----------
-    field_names :
-        要写回的场名；默认 ``_DEFAULT_MASK_FIELDS`` 中实际存在者。
-    skip_mismatched :
-        场与 ``gate_excluded`` 形状不一致时跳过（True）或抛错（False）。
-    """
-    if field_names is None:
-        field_names = [n for n in _DEFAULT_MASK_FIELDS if n in radar.fields]
-    excluded = np.asarray(gatefilter.gate_excluded, dtype=bool)
-    for name in field_names:
-        if name not in radar.fields:
-            continue
-        data = radar.fields[name]["data"]
-        if excluded.shape != np.shape(data):
-            if skip_mismatched:
-                continue
-            raise ValueError(
-                f"gatefilter shape {excluded.shape} must match field {name!r} "
-                f"shape {np.shape(data)}"
-            )
-        # 复制后再改 mask，避免改到 Py-ART 内部视图
-        if not isinstance(data, np.ma.MaskedArray):
-            data = np.ma.asarray(data)
-        else:
-            data = data.copy()
-        data.mask = np.logical_or(np.asarray(data.mask), excluded)
-        radar.fields[name]["data"] = data
-    return radar
-
-
-def dem_grid_to_arrays(dem) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """meb 高度网格 → ``(hgt_2d, lat_1d, lon_1d)``（米；lat/lon 严格递增）。"""
-    if dem is None:
-        raise ValueError("dem is None")
-    da = dem
-    # 压掉长度为 1 的前导维，保留 lat/lon
-    for dim in ("member", "level", "time", "dtime"):
-        if hasattr(da, "dims") and dim in da.dims and int(da.sizes[dim]) == 1:
-            da = da.isel({dim: 0})
-    if not hasattr(da, "lat") or not hasattr(da, "lon"):
-        raise ValueError("dem must be a grid with lat/lon coordinates")
-    lat = np.asarray(da["lat"].values, dtype=np.float64)
-    lon = np.asarray(da["lon"].values, dtype=np.float64)
-    hgt = np.asarray(np.squeeze(da.values), dtype=np.float32)
-    if hgt.ndim != 2:
-        raise ValueError(f"dem height must be 2-D after squeeze, got shape {hgt.shape}")
-    if lat.size < 2 or lon.size < 2:
-        raise ValueError("dem lat/lon must each have at least 2 points")
-    if hgt.shape != (lat.size, lon.size):
-        # 少数场可能是 (lon, lat)；按坐标长度对齐
-        if hgt.shape == (lon.size, lat.size):
-            hgt = hgt.T
-        else:
-            raise ValueError(
-                f"dem height shape {hgt.shape} incompatible with lat={lat.size}, lon={lon.size}"
-            )
-    if lat[0] > lat[-1]:
-        lat = lat[::-1]
-        hgt = hgt[::-1, :]
-    if lon[0] > lon[-1]:
-        lon = lon[::-1]
-        hgt = hgt[:, ::-1]
-    return hgt, lat, lon
-
-
-def ensure_dem_covers_radar(radar, dem_lat: np.ndarray, dem_lon: np.ndarray) -> None:
-    """检查 DEM 经纬范围是否覆盖雷达库点；不达标则报错（不做裁剪）。"""
-    gate_lat = np.asarray(radar.gate_latitude["data"], dtype=np.float64)
-    gate_lon = np.asarray(radar.gate_longitude["data"], dtype=np.float64)
-    finite = np.isfinite(gate_lat) & np.isfinite(gate_lon)
-    if not finite.any():
-        raise ValueError("radar has no finite gate lat/lon for DEM coverage check")
-    lat_min = float(np.nanmin(gate_lat[finite]))
-    lat_max = float(np.nanmax(gate_lat[finite]))
-    lon_min = float(np.nanmin(gate_lon[finite]))
-    lon_max = float(np.nanmax(gate_lon[finite]))
-    dlat0, dlat1 = float(np.min(dem_lat)), float(np.max(dem_lat))
-    dlon0, dlon1 = float(np.min(dem_lon)), float(np.max(dem_lon))
-    if lat_min < dlat0 or lat_max > dlat1 or lon_min < dlon0 or lon_max > dlon1:
-        raise ValueError(
-            "DEM lat/lon range does not cover radar gates: "
-            f"gates lat[{lat_min:.4f},{lat_max:.4f}] lon[{lon_min:.4f},{lon_max:.4f}], "
-            f"DEM lat[{dlat0:.4f},{dlat1:.4f}] lon[{dlon0:.4f},{dlon1:.4f}]"
-        )
-
-
-def compute_beam_blockage_mask(
-    radar,
-    dem_hgt: np.ndarray,
-    dem_lat: np.ndarray,
-    dem_lon: np.ndarray,
-    *,
-    min_clearance_m: float = 0.0,
-    propagate_along_ray: bool = True,
-    min_range_m: float = 2000.0,
-) -> np.ndarray:
-    """几何波束遮挡掩膜：地形高度 ≥ 波束高度 − 净空 则判遮挡。
-
-    将 DEM 双线性插值到每个库点 (lat, lon)，与 ``gate_altitude`` 比较。
-    ``dem_lat`` / ``dem_lon`` 须严格递增。
-
-    Parameters
-    ----------
-    dem_hgt : (nlat, nlon)
-        海拔（米）；经纬范围须覆盖雷达库点（见 ``ensure_dem_covers_radar``）。
-    min_clearance_m :
-        波束相对地形的最小净空（米）；0 表示地形触及波束中心即遮挡。
-    propagate_along_ray :
-        True 时沿径向一旦遮挡，更远库点全部遮挡（地形挡后无回波）。
-    min_range_m :
-        近站盲区（米）。站址 DEM 常略高于第 1 个库点波束高度，若参与判据并
-        ``propagate_along_ray``，会把整条径向误判为遮挡；默认跳过 2 km 内库点。
-
-    Returns
-    -------
-    blocked : bool ndarray, shape = (nrays, ngates)
-    """
-    from scipy.interpolate import RegularGridInterpolator
-
-    ensure_dem_covers_radar(radar, dem_lat, dem_lon)
-
-    gate_lat = np.asarray(radar.gate_latitude["data"], dtype=np.float64)
-    gate_lon = np.asarray(radar.gate_longitude["data"], dtype=np.float64)
-    gate_alt = np.asarray(radar.gate_altitude["data"], dtype=np.float64)
-    rng = np.asarray(radar.range["data"], dtype=np.float64)
-    if gate_alt.shape != gate_lat.shape:
-        # 少数导出缺 altitude：4/3 等效地球半径近似波束高度（米）
-        elev = np.asarray(radar.elevation["data"], dtype=np.float64)[:, None]
-        site_alt = float(np.asarray(radar.altitude["data"]).ravel()[0])
-        re = 6371000.0 * 4.0 / 3.0
-        gate_alt = (
-            site_alt
-            + np.sin(np.deg2rad(elev)) * rng[None, :]
-            + (rng[None, :] ** 2) / (2.0 * re)
-        )
-
-    interp = RegularGridInterpolator(
-        (np.asarray(dem_lat, dtype=np.float64), np.asarray(dem_lon, dtype=np.float64)),
-        np.asarray(dem_hgt, dtype=np.float64),
-        method="linear",
-        bounds_error=False,
-        fill_value=np.nan,  # 域外不判遮挡
-    )
-    pts = np.column_stack([gate_lat.ravel(), gate_lon.ravel()])
-    dem_gates = interp(pts).reshape(gate_lat.shape).astype(np.float32)
-    blocked = np.isfinite(dem_gates) & (
-        dem_gates >= (gate_alt.astype(np.float32) - float(min_clearance_m))
-    )
-    # 近站库点不参与遮挡种子，避免站址 DEM 微差沿径向全灭
-    near = rng < float(min_range_m)
-    if near.any():
-        blocked = blocked.copy()
-        blocked[:, near] = False
-    if propagate_along_ray:
-        # axis=1 为库点方向（近→远）
-        blocked = np.logical_or.accumulate(blocked, axis=1)
-    return blocked
 
 
 class PolarRadarQCPlugin(BasePlugin):
     """极坐标体扫质控 + 质控后要素六维网格化。
 
-    DEM 在 ``process(..., dem=...)`` 传入（已读入的 meb 高度网格，米；不接受路径）。
-    有 ``dem`` 则做波束遮挡（并检查经纬是否覆盖库点）；不传则跳过。
-    CLI 可用 ``meb.read_griddata_from_nc(dem_path)`` 读后传入。
+    ``process(radar_path, dem=...)`` 返回 ``PolarQCResult``（``refl`` / ``kdp`` /
+    ``att`` 已为指定仰角 meb 六维场，可直接给 ``QPEPlugin``）。
 
-    ``process(radar, cinrad_file=..., dem=...)`` 返回 ``PolarQCResult``（``refl`` /
-    ``kdp`` / ``att`` 已为指定仰角 meb 六维场，可直接给 ``QPEPlugin``）。
-    仅 ``process(radar)`` 时保持兼容，返回 ``(radar, gatefilter)``。
+    ``radar_path`` 是雷达基数据文件路径（标准格式，自动识别 gzip/bz2），由插件内部
+    解析；调用方无需了解解析器。DEM 在 ``process(..., dem=...)`` 传入（已读入的 meb 高度网格，米；不接受路径）。
+    有 ``dem`` 则做波束遮挡（并检查经纬是否覆盖库点）；不传则跳过。
     """
 
     def __init__(
@@ -281,12 +179,12 @@ class PolarRadarQCPlugin(BasePlugin):
         pia_field: str = "path_integrated_attenuation",
         corr_refl_field: str = "corrected_reflectivity",
         replace_refl_with_corrected: bool = True,
-        # --- 六维网格化（供 QPE）---
+        # --- 读入范围 / 六维网格化（供 QPE）---
+        drange: float | None = None,
         resolution: Sequence[int] = (1000, 1000),
         sweep: int = 0,
         grid_fields: Sequence[str] | None = None,
         # --- 其它 ---
-        exclude_transition: bool = True,
         despeckle: bool = True,
         despeckle_size: int = 15,
         apply_mask: bool = True,
@@ -318,227 +216,542 @@ class PolarRadarQCPlugin(BasePlugin):
         self.pia_field = str(pia_field)
         self.corr_refl_field = str(corr_refl_field)
         self.replace_refl_with_corrected = bool(replace_refl_with_corrected)
+        self.drange = None if drange is None else float(drange)
         self.resolution = tuple(int(v) for v in resolution)
         self.sweep = int(sweep)
         self.grid_fields = (
-            tuple(grid_fields)
-            if grid_fields is not None
-            else DEFAULT_QPE_GRID_FIELDS
+            tuple(grid_fields) if grid_fields is not None else DEFAULT_QPE_GRID_FIELDS
         )
-        self.exclude_transition = bool(exclude_transition)
         self.despeckle = bool(despeckle)
         self.despeckle_size = int(despeckle_size)
         self.apply_mask = bool(apply_mask)
         self.mask_fields = mask_fields
 
-    def _apply_attenuation_correction(self, radar, gatefilter):
-        """Z-PHI：估算比衰减 A、路径积分衰减 PIA，并订正反射率。
+    # -- 读入：基数据 → 各 REF 仰角的 PolarSweep ---------------------------
 
-        使用 ``calculate_attenuation_zphi``（``temp_ref='fixed_fzl'``）。
-        系数在未显式给定时由 Py-ART 按雷达频率选取。
-        写出场：``spec_at_field`` / ``pia_field`` / ``corr_refl_field``；
-        若 ``replace_refl_with_corrected``，则把订正后的 Z 写回 ``refl_field``，
-        原始 Z 备份为 ``reflectivity_uncorrected``。
-        """
-        if self.phidp_field not in radar.fields:
-            return radar
-        from pyart.correct import calculate_attenuation_zphi
-
-        zdr_field = self.zdr_field if self.zdr_field in radar.fields else None
-        spec_at, pia, cor_z, *_rest = calculate_attenuation_zphi(
-            radar,
-            doc=self.attenuation_doc,
-            fzl=self.attenuation_fzl_m,
-            gatefilter=gatefilter,
-            refl_field=self.refl_field,
-            phidp_field=self.phidp_field,
-            zdr_field=zdr_field,
-            spec_at_field=self.spec_at_field,
-            pia_field=self.pia_field,
-            corr_refl_field=self.corr_refl_field,
-            temp_ref="fixed_fzl",
-        )
-        for name, field_dict in (
-            (self.spec_at_field, spec_at),
-            (self.pia_field, pia),
-            (self.corr_refl_field, cor_z),
-        ):
-            if name in radar.fields:
-                del radar.fields[name]
-            radar.add_field(name, field_dict, replace_existing=True)
-
-        if self.replace_refl_with_corrected:
-            backup = "reflectivity_uncorrected"
-            if backup not in radar.fields:
-                orig = dict(radar.fields[self.refl_field])
-                orig["data"] = np.ma.asarray(
-                    radar.fields[self.refl_field]["data"], dtype=np.float32
-                ).copy()
-                radar.add_field(backup, orig, replace_existing=False)
-            # 订正后的 Z 作为后续 QPE 主反射率
-            radar.fields[self.refl_field]["data"] = np.ma.asarray(
-                cor_z["data"], dtype=np.float32
-            ).copy()
-        return radar
-
-    def _exclude_texture(
+    def _load_sweeps(
         self,
-        radar,
-        gatefilter,
-        field_name: str,
-        thresh: float,
-        window: int,
-        tex_name: str,
-    ):
-        """沿径向计算纹理，高于 ``thresh`` 的门点写入 GateFilter。
+        radar_file,
+        *,
+        products: Sequence[str] = tuple(PRODUCT_FIELDS),
+    ) -> list[PolarSweep]:
+        """基数据对象 → 各 REF 仰角的 ``PolarSweep`` 列表（范围由 ``self.drange`` 决定）。
 
-        纹理场以 ``tex_name`` 临时挂到 ``radar.fields``，供
-        ``exclude_above`` 使用（Py-ART 要求场名存在于 Radar）。
+        只取有 REF 的仰角（脉冲分裂扫描时多普勒仰角自然被跳过）。同一仰角各产品
+        库数取最小值以对齐。
         """
-        if field_name not in radar.fields:
-            return gatefilter
-        from pyart.util import texture_along_ray
+        drange = self.drange
+        sweeps: list[PolarSweep] = []
+        for tilt in radar_file.available_tilt("REF"):
+            arrays: dict[str, np.ndarray] = {}
+            for prod in products:
+                if tilt not in radar_file.available_tilt(prod):
+                    continue
+                arrays[PRODUCT_FIELDS[prod]] = radar_file.get_array(
+                    tilt=tilt,
+                    drange=drange,
+                    dtype=prod,
+                    fill_value=np.nan,
+                    out_dtype=np.float32,
+                )
+            refl = arrays["reflectivity"]
+            azimuth = radar_file.get_azimuth(tilt)
+            if refl.shape[0] != azimuth.size:
+                raise ValueError(
+                    f"tilt {tilt}: REF rays {refl.shape[0]} != azimuth {azimuth.size}"
+                )
+            ngates = min(a.shape[1] for a in arrays.values())
+            if any(a.shape[0] != refl.shape[0] for a in arrays.values()):
+                raise ValueError(f"tilt {tilt}: moments have different ray counts")
+            lon, lat = radar_file.get_gate_lon_lat(tilt, dtype="REF", drange=drange)
+            alt = radar_file.get_gate_z(tilt, dtype="REF", drange=drange, as_meters=True)
+            range_m = radar_file.get_range_axis(tilt, dtype="REF", drange=drange) * 1000.0
+            sweeps.append(
+                PolarSweep(
+                    tilt=int(tilt),
+                    elevation_deg=float(radar_file.get_elevation(tilt)),
+                    azimuth=azimuth,
+                    range_m=np.asarray(range_m[:ngates], dtype=np.float64),
+                    gate_lon=np.asarray(lon[:, :ngates], dtype=np.float64),
+                    gate_lat=np.asarray(lat[:, :ngates], dtype=np.float64),
+                    gate_alt_m=np.asarray(alt[:, :ngates], dtype=np.float64),
+                    fields={k: v[:, :ngates] for k, v in arrays.items()},
+                )
+            )
+        if not sweeps:
+            raise ValueError("radar file has no REF tilt")
+        return sweeps
 
-        tex = texture_along_ray(radar, field_name, wind_size=int(window))
-        # 不同 Py-ART 版本可能返回 field dict 或 MaskedArray
-        if isinstance(tex, dict) and "data" in tex:
-            field_dict = tex
-        else:
-            field_dict = {
-                "data": np.ma.asarray(tex, dtype=np.float32),
-                "units": "1",
-                "long_name": f"texture of {field_name}",
-            }
-        if tex_name in radar.fields:
-            del radar.fields[tex_name]
-        radar.add_field(tex_name, field_dict, replace_existing=True)
-        gatefilter.exclude_above(tex_name, float(thresh))
-        return gatefilter
+    # -- 极坐标质控算子（单仰角 2-D 数组上的纯函数，可单独调用）---------------
 
-    def process(self, radar, cinrad_file=None, dem=None):
-        """对 ``radar`` 按约定顺序做极坐标质控，可选六维网格化。
+    @staticmethod
+    def texture_along_ray(data: np.ndarray, window: int = 7, min_valid: int = 1) -> np.ndarray:
+        """沿径向（距离轴）滑窗标准差；窗内忽略 NaN，有效点不足 ``min_valid`` 记 NaN。
 
-        Parameters
-        ----------
-        radar :
-            Py-ART ``Radar``。
-        cinrad_file :
-            对应 CINRAD 基数据对象。传入时做质控后要素网格化，返回
-            ``PolarQCResult``（``refl`` / ``kdp`` / ``att`` 可直接给 QPE）；
-            为 ``None`` 时仅返回 ``(radar, gatefilter)``，兼容旧调用。
-        dem :
-            可选 meb 高度网格（米）。传入则做波束遮挡；省略则跳过。
+        边缘库（不足半窗）沿用最近一个完整窗的值，与 Py-ART ``texture_along_ray`` 一致。
+        ``window`` 偶数时加 1 取奇数。
+        """
+        window = int(window)
+        if window % 2 == 0:
+            window += 1
+        half = (window - 1) // 2
+        x = np.asarray(data, dtype=np.float64)
+        nrays, ngates = x.shape
+        out = np.full((nrays, ngates), np.nan, dtype=np.float64)
+        if ngates < window or half < 1:
+            return out.astype(np.float32)
+        win = sliding_window_view(x, window, axis=1)  # (nrays, ngates-window+1, window)
+        nvalid = np.isfinite(win).sum(axis=-1)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            core = np.nanstd(win, axis=-1)
+        core[nvalid < max(1, int(min_valid))] = np.nan
+        out[:, half:-half] = core
+        out[:, :half] = core[:, :1]
+        out[:, -half:] = core[:, -1:]
+        return out.astype(np.float32)
+
+    @staticmethod
+    def _is_full_circle(azimuth: np.ndarray, delta: float = 5.0) -> bool:
+        """方位是否近似 360° PPI（首尾径向相邻，需处理周期边界）。"""
+        az = np.asarray(azimuth, dtype=np.float64)
+        if az.size < 2:
+            return False
+        gap = abs(az[0] - az[-1])
+        return (gap < delta or gap > 360.0 - delta) and (np.max(az) - np.min(az) > 360.0 - delta)
+
+    @staticmethod
+    def despeckle_mask(
+        valid: np.ndarray,
+        size: int,
+        azimuth: np.ndarray | None = None,
+        delta: float = 5.0,
+    ) -> np.ndarray:
+        """找出过小的连通目标（斑点）。
+
+        ``valid`` 为 bool（True=有效回波）。8 邻接连通；若 ``azimuth`` 表明是整圈 PPI，
+        则首末径向相邻，跨周期边界合并。返回与 ``valid`` 同形的 bool：属于小于 ``size``
+        个库的目标的库点为 True。
+        """
+        valid = np.asarray(valid, dtype=bool)
+        labels, nobj = ndimage.label(valid, structure=np.ones((3, 3), dtype=int))
+        if nobj == 0:
+            return np.zeros_like(valid)
+        counts = np.bincount(labels.ravel(), minlength=nobj + 1).astype(np.int64)
+        root = np.arange(nobj + 1)
+
+        if azimuth is not None and PolarRadarQCPlugin._is_full_circle(azimuth, delta) and valid.shape[0] > 1:
+            parent = list(range(nobj + 1))
+
+            def find(a: int) -> int:
+                while parent[a] != a:
+                    parent[a] = parent[parent[a]]
+                    a = parent[a]
+                return a
+
+            first, last = labels[0], labels[-1]
+            for dj in (-1, 0, 1):
+                if dj < 0:
+                    a, b = first[1:], last[:-1]
+                elif dj > 0:
+                    a, b = first[:-1], last[1:]
+                else:
+                    a, b = first, last
+                m = (a > 0) & (b > 0)
+                for x, y in zip(a[m].tolist(), b[m].tolist()):
+                    rx, ry = find(x), find(y)
+                    if rx != ry:
+                        parent[ry] = rx
+            root = np.array([find(i) for i in range(nobj + 1)])
+            merged = np.zeros(nobj + 1, dtype=np.int64)
+            np.add.at(merged, root, counts)
+            counts = merged
+
+        total = counts[root[labels]]
+        return valid & (total < int(size))
+
+    @staticmethod
+    def zphi_coefficients(freq_hz: float | None) -> tuple[float, float]:
+        """按发射频率选 Z-PHI 系数 ``(a_coef, beta)``；频率未知按 C 波段。"""
+        if freq_hz is None or not np.isfinite(freq_hz):
+            return _ZPHI_COEFFS["C"]
+        if 2e9 <= freq_hz < 4e9:
+            return _ZPHI_COEFFS["S"]
+        if 4e9 <= freq_hz < 8e9:
+            return _ZPHI_COEFFS["C"]
+        if 8e9 <= freq_hz <= 12e9:
+            return _ZPHI_COEFFS["X"]
+        return _ZPHI_COEFFS["S"] if freq_hz < 2e9 else _ZPHI_COEFFS["X"]
+
+    @staticmethod
+    def _smooth_mean_along_ray(x: np.ndarray, window: int) -> np.ndarray:
+        """沿距离轴滑窗均值：中心库有效才输出，均值只用窗内有效点；边缘半窗为 NaN。"""
+        window = int(window)
+        if window % 2 == 0:
+            window += 1
+        half = (window - 1) // 2
+        out = np.full(x.shape, np.nan, dtype=np.float64)
+        if x.shape[1] < window or half < 1:
+            return out
+        valid = np.isfinite(x)
+        win_sum = sliding_window_view(np.where(valid, x, 0.0), window, axis=1).sum(-1)
+        win_cnt = sliding_window_view(valid, window, axis=1).sum(-1)
+        center = valid[:, half:-half]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            core = np.where(center & (win_cnt >= 1), win_sum / win_cnt, np.nan)
+        out[:, half:-half] = core
+        return out
+
+    @staticmethod
+    def attenuation_zphi(
+        refl: np.ndarray,
+        phidp: np.ndarray,
+        excluded: np.ndarray,
+        range_m: np.ndarray,
+        gate_alt_m: np.ndarray,
+        *,
+        freq_hz: float | None = None,
+        fzl_m: float = 4000.0,
+        doc: int = 15,
+        smooth_window_len: int = 5,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Z-PHI 法估比衰减 A（dB/km）、路径积分衰减 PIA（dB）并订正 Z。
+
+        复刻 Py-ART ``calculate_attenuation_zphi(temp_ref="fixed_fzl")``：只在冻结层
+        以下（``gate_alt_m < fzl_m``，且至少去掉径向末尾 ``doc`` 个库）做订正；
+        ``excluded`` 为 True 的库不参与；ΦDP 取非负并沿径向单调不减；径向末端有效库不足
+        6 个的径向不订正（A=PIA=0，订正 Z 等于原 Z）。
 
         Returns
         -------
-        PolarQCResult or (radar, gatefilter)
+        spec_at, pia, corr_z : 与 ``refl`` 同形 float32；``excluded`` 处为 NaN。
         """
-        radar, gatefilter = self._run_polar_qc(radar, dem=dem)
-        if cinrad_file is None:
-            return radar, gatefilter
+        refl = np.asarray(refl, dtype=np.float64)
+        phidp = np.asarray(phidp, dtype=np.float64)
+        excluded = np.asarray(excluded, dtype=bool)
+        nrays, ngates = refl.shape
+        a_coef, beta = PolarRadarQCPlugin.zphi_coefficients(freq_hz)
+        dr = float(range_m[1] - range_m[0]) / 1000.0  # km
 
-        levels, volumes = gridify_radar_fields(
-            radar,
-            cinrad_file,
-            field_names=self.grid_fields,
-            resolution=self.resolution,
-            sweep=self.sweep,
+        # 每条径向最后一个冻结层以下的库；整条径向都在冻结层以上时取 6（最小窗）
+        below = np.asarray(gate_alt_m) < float(fzl_m)
+        last_below = ngates - 1 - np.argmax(below[:, ::-1], axis=1)
+        end_gate = np.where(below.any(axis=1), last_below, 6)
+        end_gate = np.minimum(end_gate, ngates - int(doc))
+
+        cols = np.arange(ngates)[None, :]
+        mask_fzl = np.logical_or(excluded, cols > end_gate[:, None])
+
+        # ΦDP：剔除冻结层以上/缺测/负值后沿径向取累积最大
+        bad = np.logical_or(~np.isfinite(phidp), mask_fzl)
+        bad = np.logical_or(bad, np.where(np.isfinite(phidp), phidp < 0.0, False))
+        corr_phidp = np.maximum.accumulate(np.where(bad, 0.0, phidp), axis=1)
+
+        init = refl + corr_phidp * a_coef
+        sm = PolarRadarQCPlugin._smooth_mean_along_ray(init, smooth_window_len) if smooth_window_len > 0 else init
+        refl_linear = np.where(np.isfinite(sm), 10.0 ** (0.1 * beta * np.nan_to_num(sm)), 0.0)
+
+        ah = np.zeros((nrays, ngates), dtype=np.float64)
+        pia = np.zeros((nrays, ngates), dtype=np.float64)
+        for ray in range(nrays):
+            eg = int(end_gate[ray])
+            if eg < 0 or eg <= smooth_window_len:
+                continue
+            last_six_good = np.flatnonzero(~excluded[ray, :eg])[-6:]
+            if last_six_good.size != 6:
+                continue
+            ray_lin = refl_linear[ray, :eg]
+            phidp_max = np.median(corr_phidp[ray, :eg][last_six_good])
+            self_cons = 10.0 ** (0.1 * beta * a_coef * phidp_max) - 1.0
+            integ = cumulative_trapezoid(0.46 * beta * dr * ray_lin[::-1])
+            integ = np.append(integ, integ[-1])[::-1]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                ah[ray, :eg] = ray_lin * self_cons / (integ[0] + self_cons * integ)
+            pia[ray, :-1] = cumulative_trapezoid(ah[ray, :]) * dr * 2.0
+            pia[ray, -1] = pia[ray, -2]
+
+        spec_at = np.where(excluded, np.nan, ah).astype(np.float32)
+        pia_out = np.where(excluded, np.nan, pia).astype(np.float32)
+        corr_z = np.where(excluded, np.nan, pia + refl).astype(np.float32)
+        return spec_at, pia_out, corr_z
+
+    @staticmethod
+    def dem_grid_to_arrays(dem) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """meb 高度网格 → ``(hgt_2d, lat_1d, lon_1d)``（米；lat/lon 严格递增）。"""
+        if dem is None:
+            raise ValueError("dem is None")
+        da = dem
+        # 压掉长度为 1 的前导维，保留 lat/lon
+        for dim in ("member", "level", "time", "dtime"):
+            if hasattr(da, "dims") and dim in da.dims and int(da.sizes[dim]) == 1:
+                da = da.isel({dim: 0})
+        if not hasattr(da, "lat") or not hasattr(da, "lon"):
+            raise ValueError("dem must be a grid with lat/lon coordinates")
+        lat = np.asarray(da["lat"].values, dtype=np.float64)
+        lon = np.asarray(da["lon"].values, dtype=np.float64)
+        hgt = np.asarray(np.squeeze(da.values), dtype=np.float32)
+        if hgt.ndim != 2:
+            raise ValueError(f"dem height must be 2-D after squeeze, got shape {hgt.shape}")
+        if lat.size < 2 or lon.size < 2:
+            raise ValueError("dem lat/lon must each have at least 2 points")
+        if hgt.shape != (lat.size, lon.size):
+            # 少数场可能是 (lon, lat)；按坐标长度对齐
+            if hgt.shape == (lon.size, lat.size):
+                hgt = hgt.T
+            else:
+                raise ValueError(
+                    f"dem height shape {hgt.shape} incompatible with lat={lat.size}, lon={lon.size}"
+                )
+        if lat[0] > lat[-1]:
+            lat = lat[::-1]
+            hgt = hgt[::-1, :]
+        if lon[0] > lon[-1]:
+            lon = lon[::-1]
+            hgt = hgt[:, ::-1]
+        return hgt, lat, lon
+
+    @staticmethod
+    def ensure_dem_covers_sweeps(sweeps, dem_lat: np.ndarray, dem_lon: np.ndarray) -> None:
+        """检查 DEM 经纬范围是否覆盖全部库点；不达标则报错（不做裁剪）。"""
+        lat_min = min(float(np.nanmin(s.gate_lat)) for s in sweeps)
+        lat_max = max(float(np.nanmax(s.gate_lat)) for s in sweeps)
+        lon_min = min(float(np.nanmin(s.gate_lon)) for s in sweeps)
+        lon_max = max(float(np.nanmax(s.gate_lon)) for s in sweeps)
+        if not all(np.isfinite([lat_min, lat_max, lon_min, lon_max])):
+            raise ValueError("radar has no finite gate lat/lon for DEM coverage check")
+        dlat0, dlat1 = float(np.min(dem_lat)), float(np.max(dem_lat))
+        dlon0, dlon1 = float(np.min(dem_lon)), float(np.max(dem_lon))
+        if lat_min < dlat0 or lat_max > dlat1 or lon_min < dlon0 or lon_max > dlon1:
+            raise ValueError(
+                "DEM lat/lon range does not cover radar gates: "
+                f"gates lat[{lat_min:.4f},{lat_max:.4f}] lon[{lon_min:.4f},{lon_max:.4f}], "
+                f"DEM lat[{dlat0:.4f},{dlat1:.4f}] lon[{dlon0:.4f},{dlon1:.4f}]"
+            )
+
+    @staticmethod
+    def compute_beam_blockage_mask(
+        sweep: PolarSweep,
+        dem_hgt: np.ndarray,
+        dem_lat: np.ndarray,
+        dem_lon: np.ndarray,
+        *,
+        min_clearance_m: float = 0.0,
+        propagate_along_ray: bool = True,
+        min_range_m: float = 2000.0,
+    ) -> np.ndarray:
+        """几何波束遮挡掩膜：地形高度 ≥ 波束高度 − 净空 则判遮挡。
+
+        将 DEM 双线性插值到每个库点 (lat, lon)，与 ``sweep.gate_alt_m`` 比较。
+        ``dem_lat`` / ``dem_lon`` 须严格递增；覆盖性检查见 ``ensure_dem_covers_sweeps``。
+
+        Parameters
+        ----------
+        min_clearance_m :
+            波束相对地形的最小净空（米）；0 表示地形触及波束中心即遮挡。
+        propagate_along_ray :
+            True 时沿径向一旦遮挡，更远库点全部遮挡（地形挡后无回波）。
+        min_range_m :
+            近站盲区（米）。站址 DEM 常略高于第 1 个库点波束高度，若参与判据并
+            ``propagate_along_ray``，会把整条径向误判为遮挡；默认跳过 2 km 内库点。
+
+        Returns
+        -------
+        blocked : bool ndarray, shape = (nrays, ngates)
+        """
+        from scipy.interpolate import RegularGridInterpolator
+
+        interp = RegularGridInterpolator(
+            (np.asarray(dem_lat, dtype=np.float64), np.asarray(dem_lon, dtype=np.float64)),
+            np.asarray(dem_hgt, dtype=np.float64),
+            method="linear",
+            bounds_error=False,
+            fill_value=np.nan,  # 域外不判遮挡
         )
+        pts = np.column_stack([sweep.gate_lat.ravel(), sweep.gate_lon.ravel()])
+        dem_gates = interp(pts).reshape(sweep.shape).astype(np.float32)
+        blocked = np.isfinite(dem_gates) & (
+            dem_gates >= (sweep.gate_alt_m.astype(np.float32) - float(min_clearance_m))
+        )
+        # 近站库点不参与遮挡种子，避免站址 DEM 微差沿径向全灭
+        near = sweep.range_m < float(min_range_m)
+        if near.any():
+            blocked = blocked.copy()
+            blocked[:, near] = False
+        if propagate_along_ray:
+            # axis=1 为库点方向（近→远）
+            blocked = np.logical_or.accumulate(blocked, axis=1)
+        return blocked
+
+    # -- 单仰角质控 --------------------------------------------------------
+
+    def _exclude_texture(self, sweep, excluded, field_name, thresh, window):
+        """沿径向纹理高于 ``thresh`` 的库点并入 ``excluded``。
+
+        窗内没有有效点、纹理算不出来（NaN）的库点**不剔除**：缺该场不构成杂波证据，
+        反射率有效的库点不应仅因 KDP/ΦDP 缺测而丢失。
+        """
+        if field_name not in sweep.fields:
+            return excluded
+        tex = self.texture_along_ray(sweep.fields[field_name], window)
+        with np.errstate(invalid="ignore"):
+            return excluded | (tex > float(thresh))
+
+    def _qc_sweep(self, sweep: PolarSweep, dem_arrays, freq_hz) -> np.ndarray:
+        """对单个仰角做极坐标质控，原地写入新增场，返回剔除掩膜。"""
+        fields = sweep.fields
+        refl = fields[self.refl_field]
+
+        # 1) 无效 / 缺测库
+        excluded = ~np.isfinite(refl)
+
+        # 2) 反射率阈值：过弱偏噪/地物，过强常为异常（缺测在上一步已剔除，下同）
+        with np.errstate(invalid="ignore"):
+            excluded |= refl < self.min_refl_dbz
+            excluded |= (refl < 0.0) | (refl > self.max_refl_dbz)
+
+        # 3) ρhv：降水区通常较高，低值多非气象回波
+        if self.rho_field in fields:
+            rho = fields[self.rho_field]
+            with np.errstate(invalid="ignore"):
+                excluded |= ~np.isfinite(rho) | (rho < self.min_rho)
+
+        # 4) ZDR 联合（场缺失则自动跳过）
+        if self.use_zdr and self.zdr_field in fields:
+            zdr = fields[self.zdr_field]
+            with np.errstate(invalid="ignore"):
+                excluded |= ~np.isfinite(zdr) | (zdr < self.min_zdr_db) | (zdr > self.max_zdr_db)
+
+        # 5) ΦDP / KDP 纹理杂波
+        if self.use_phidp_texture:
+            excluded = self._exclude_texture(
+                sweep, excluded, self.phidp_field,
+                self.phidp_texture_thresh, self.phidp_texture_window,
+            )
+        if self.use_kdp_texture:
+            excluded = self._exclude_texture(
+                sweep, excluded, self.kdp_field,
+                self.kdp_texture_thresh, self.kdp_texture_window,
+            )
+
+        # 6) DEM 波束遮挡（有 dem 才做）
+        if dem_arrays is not None:
+            excluded |= self.compute_beam_blockage_mask(
+                sweep, *dem_arrays,
+                min_clearance_m=self.blockage_clearance_m,
+                min_range_m=self.blockage_min_range_m,
+            )
+
+        # 7) 衰减订正：在门控之后估 A、订正 Z（斑点前，使碎斑清理作用在订正场上）
+        if self.use_attenuation_correction and self.phidp_field in fields:
+            spec_at, pia, cor_z = self.attenuation_zphi(
+                refl,
+                fields[self.phidp_field],
+                excluded,
+                sweep.range_m,
+                sweep.gate_alt_m,
+                freq_hz=freq_hz,
+                fzl_m=self.attenuation_fzl_m,
+                doc=self.attenuation_doc,
+            )
+            fields[self.spec_at_field] = spec_at
+            fields[self.pia_field] = pia
+            fields[self.corr_refl_field] = cor_z
+            if self.replace_refl_with_corrected:
+                # 订正后的 Z 作为后续 QPE 主反射率；原始 Z 备份
+                fields.setdefault("reflectivity_uncorrected", refl.copy())
+                fields[self.refl_field] = cor_z.copy()
+
+        # 8) 斑点放最后：在前述掩膜基础上清残余碎斑
+        if self.despeckle:
+            cur = fields[self.refl_field]
+            with np.errstate(invalid="ignore"):
+                valid = ~excluded & np.isfinite(cur) & (cur >= self.min_refl_dbz)
+            excluded = excluded | self.despeckle_mask(
+                valid, self.despeckle_size, azimuth=sweep.azimuth
+            )
+
+        # 9) 掩膜写回：剔除库点置 NaN（网格化前不渗入）
+        if self.apply_mask:
+            names = (
+                self.mask_fields
+                if self.mask_fields is not None
+                else [n for n in _DEFAULT_MASK_FIELDS if n in fields]
+            )
+            for name in names:
+                if name in fields:
+                    arr = fields[name].copy()
+                    arr[excluded] = np.nan
+                    fields[name] = arr
+        return excluded
+
+    # -- 网格化：质控后的极坐标扫描 → 六维经纬网格 ---------------------------
+
+    def _sweeps_field_to_volume(self, sweeps, field_name: str, radar_file) -> xr.DataArray:
+        """质控后极坐标扫描的一个场 → 全仰角 meteva 体扫网格。
+
+        被质控剔除的库点已写成 NaN，最近邻取到 NaN 则该格为 NaN，不渗入网格。
+        """
+        if not sweeps or any(field_name not in s.fields for s in sweeps):
+            raise KeyError(f"sweeps have no field {field_name!r}")
+        out_name, units = FIELD_META.get(field_name, (field_name, "1"))
+        layers = [
+            {
+                "data": s.fields[field_name],
+                "lon": s.gate_lon,
+                "lat": s.gate_lat,
+                "elevation_deg": s.elevation_deg,
+                "range_max_m": float(np.nanmax(s.range_m)) if s.range_m.size else 0.0,
+            }
+            for s in sweeps
+        ]
+        return layers_to_meteva_volume(
+            layers, radar_file, out_name=out_name, units=units,
+            resolution=self.resolution,
+        )
+
+    def _gridify_sweeps(self, sweeps, radar_file) -> tuple[dict, dict]:
+        """各要素 → ``(levels, volumes)``：指定仰角单层网格与全体扫网格（缺场跳过）。"""
+        volumes: dict = {}
+        levels: dict = {}
+        for name in self.grid_fields:
+            if not sweeps or any(name not in s.fields for s in sweeps):
+                continue
+            vol = self._sweeps_field_to_volume(sweeps, name, radar_file)
+            volumes[name] = vol
+            levels[name] = select_grid_level(vol, self.sweep)
+        return levels, volumes
+
+    # -- 入口 --------------------------------------------------------------
+
+    def process(self, radar_path, dem=None) -> PolarQCResult:
+        """读入各仰角、极坐标质控、六维网格化。
+
+        Parameters
+        ----------
+        radar_path :
+            雷达基数据文件路径（``str`` 或 ``Path``）。
+        dem :
+            可选 meb 高度网格（米）。传入则做波束遮挡；省略则跳过。
+        """
+        radar_file = StandardDataLite(str(radar_path))
+        sweeps = self._load_sweeps(radar_file)
+        if self.refl_field not in sweeps[0].fields:
+            raise KeyError(f"radar has no field {self.refl_field!r}")
+
+        dem_arrays = None
+        if dem is not None:
+            dem_arrays = self.dem_grid_to_arrays(dem)
+            self.ensure_dem_covers_sweeps(sweeps, dem_arrays[1], dem_arrays[2])
+
+        freq_hz = radar_frequency_hz(radar_file)
+        excluded = [self._qc_sweep(s, dem_arrays, freq_hz) for s in sweeps]
+
+        levels, volumes = self._gridify_sweeps(sweeps, radar_file)
         return PolarQCResult(
             refl=levels.get(self.refl_field),
             kdp=levels.get(self.kdp_field),
             att=levels.get(self.spec_at_field),
-            radar=radar,
-            gatefilter=gatefilter,
+            sweeps=sweeps,
+            excluded=excluded,
             volumes=volumes,
         )
-
-    def _run_polar_qc(self, radar, dem=None):
-        """极坐标门控主路径（不含网格化）。"""
-        from pyart.filters import GateFilter
-
-        if self.refl_field not in radar.fields:
-            raise KeyError(f"radar has no field {self.refl_field!r}")
-
-        gatefilter = GateFilter(radar)
-        # 天线仰角过渡段（部分体扫无此元数据，失败则跳过）
-        if self.exclude_transition:
-            try:
-                gatefilter.exclude_transition()
-            except Exception:
-                pass
-
-        # 1) 无效 / 已有掩膜库
-        gatefilter.exclude_invalid(self.refl_field)
-        gatefilter.exclude_masked(self.refl_field)
-
-        # 2) 反射率阈值：过弱偏噪/地物，过强常为异常
-        gatefilter.exclude_below(self.refl_field, self.min_refl_dbz)
-        gatefilter.exclude_outside(self.refl_field, 0.0, self.max_refl_dbz)
-
-        # 3) ρhv：降水区通常较高，低值多非气象回波
-        if self.rho_field in radar.fields:
-            gatefilter.exclude_invalid(self.rho_field)
-            gatefilter.exclude_masked(self.rho_field)
-            gatefilter.exclude_below(self.rho_field, self.min_rho)
-
-        # 4) ZDR 联合（场缺失则自动跳过）
-        if self.use_zdr and self.zdr_field in radar.fields:
-            gatefilter.exclude_invalid(self.zdr_field)
-            gatefilter.exclude_outside(self.zdr_field, self.min_zdr_db, self.max_zdr_db)
-
-        # 5) ΦDP / KDP 纹理杂波
-        if self.use_phidp_texture:
-            gatefilter = self._exclude_texture(
-                radar,
-                gatefilter,
-                self.phidp_field,
-                self.phidp_texture_thresh,
-                self.phidp_texture_window,
-                "_qc_phidp_texture",
-            )
-        if self.use_kdp_texture:
-            gatefilter = self._exclude_texture(
-                radar,
-                gatefilter,
-                self.kdp_field,
-                self.kdp_texture_thresh,
-                self.kdp_texture_window,
-                "_qc_kdp_texture",
-            )
-
-        # 6) DEM 波束遮挡（有 dem 才做）
-        if dem is not None:
-            dem_hgt, dem_lat, dem_lon = dem_grid_to_arrays(dem)
-            blocked = compute_beam_blockage_mask(
-                radar,
-                dem_hgt,
-                dem_lat,
-                dem_lon,
-                min_clearance_m=self.blockage_clearance_m,
-                min_range_m=self.blockage_min_range_m,
-            )
-            gatefilter.exclude_gates(blocked)
-
-        # 7) 衰减订正：在门控之后估 A、订正 Z（斑点前，使碎斑清理作用在订正场上）
-        if self.use_attenuation_correction:
-            radar = self._apply_attenuation_correction(radar, gatefilter)
-
-        # 8) 斑点放最后：在前述掩膜基础上清残余碎斑
-        if self.despeckle:
-            from pyart.correct import despeckle_field
-
-            gatefilter = despeckle_field(
-                radar,
-                self.refl_field,
-                gatefilter=gatefilter,
-                size=self.despeckle_size,
-                threshold=self.min_refl_dbz,
-            )
-
-        if self.apply_mask:
-            apply_gatefilter_to_radar_fields(
-                radar, gatefilter, field_names=self.mask_fields
-            )
-
-        return radar, gatefilter

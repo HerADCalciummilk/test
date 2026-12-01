@@ -20,13 +20,12 @@ if str(PROJECT_ROOT) not in sys.path:
 from radar_qpe_retrieval.cli.radar_qpe_retrieval_cli import process
 from radar_qpe_retrieval.src.qpe import QPEPlugin
 
+# Z9010 的 refl / kdp 体扫网格也在 cli_input 下，由 conftest.z9010_inputs 提供（缺失时从基数据生成）。
 INPUT_DIR = Path(__file__).resolve().parents[1] / "test_data" / "qpe" / "cli_input"
 ACHN_REFL = INPUT_DIR / "ACHN_CREF000_20240612_070000.nc"
 HYDRO_REFL = INPUT_DIR / "hydro_corrected_reflectivity.nc"
 HYDRO_ATT = INPUT_DIR / "hydro_specific_attenuation.nc"
 HYDRO_CLASS = INPUT_DIR / "hydro_radar_echo_classification.nc"
-Z9010_REFL = INPUT_DIR / "Z9010_20250724192400_refl_volume.nc"
-Z9010_KDP = INPUT_DIR / "Z9010_20250724192400_kdp_volume.nc"
 
 
 def _require_path(path: Path) -> Path:
@@ -106,9 +105,9 @@ def test_process_ztor_matches_plugin(tmp_path):
     assert out_path.is_file()
 
 
-def test_process_kdp_matches_plugin(tmp_path):
+def test_process_kdp_matches_plugin(tmp_path, z9010_inputs):
     """process(method='kdp') 输出应与 QPEPlugin(method='kdp') 一致。"""
-    kdp_path = _require_path(Z9010_KDP)
+    kdp_path = z9010_inputs["kdp_volume"]
     out_path = tmp_path / "est_rain_rate_kdp.nc"
 
     process("kdp", kdp_path=str(kdp_path), output_path=str(out_path))
@@ -120,10 +119,10 @@ def test_process_kdp_matches_plugin(tmp_path):
     np.testing.assert_allclose(actual, expected_values, equal_nan=True)
 
 
-def test_process_zkdp_matches_plugin(tmp_path):
+def test_process_zkdp_matches_plugin(tmp_path, z9010_inputs):
     """process(method='zkdp') 输出应与 QPEPlugin(method='zkdp') 一致。"""
-    refl_path = _require_path(Z9010_REFL)
-    kdp_path = _require_path(Z9010_KDP)
+    refl_path = z9010_inputs["refl_volume"]
+    kdp_path = z9010_inputs["kdp_volume"]
     out_path = tmp_path / "est_rain_rate_zkdp.nc"
 
     process(

@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""标准格式体积基数据轻量读取（CLI 附属，非独立 io 包）。
+"""标准格式体积基数据轻量读取。
 
 仅依赖标准库与 numpy，不依赖 cinrad / pyart。
 入口::
 
-    from radar_qpe_retrieval.cli.standard_data import load_standard_radar, StandardDataLite
+    from radar_qpe_retrieval.src.utils.standard_data import StandardDataLite
+
+    radar = StandardDataLite(path)   # 路径，自动 gzip/bz2
+    arr = radar.get_array(tilt=0, drange=230, dtype="REF")
 """
 from __future__ import annotations
 
@@ -171,405 +174,6 @@ moment_header = [
 
 moment_header_dtype = np.dtype(moment_header)
 
-product_header = [
-    ("product_type", "i4"),
-    ("product_name", "S32"),
-    ("product_gentime", "i4"),
-    ("scan_start_time", "i4"),
-    ("data_start_time", "i4"),
-    ("data_end_time", "i4"),
-    ("proj_type", "i4"),
-    ("dtype_1", "i4"),
-    ("dtype_2", "i4"),
-    ("res", "64c"),
-]
-
-product_header_dtype = np.dtype(product_header)
-
-pa_site_config = [
-    ("site_code", "S8"),
-    ("site_name", "S32"),
-    ("Latitude", "f4"),
-    ("Longitude", "f4"),
-    ("antenna_height", "i4"),
-    ("ground_height", "i4"),
-    ("frequency", "f4"),
-    ("antenna_type", "i4"),
-    ("tr_number", "i4"),
-    ("RDA_version", "i4"),
-    ("radar_type", "i2"),
-    ("res2", "54c"),
-]
-
-pa_site_config_dtype = np.dtype(pa_site_config)
-
-pa_task_config = [
-    ("task_name", "S32"),
-    ("task_dsc", "S128"),
-    ("polar_type", "i4"),
-    ("scan_type", "i4"),
-    ("san_beam_number", "i4"),
-    ("cut_number", "i4"),
-    ("ray_order", "i4"),
-    ("scan_start_time", "i8"),
-    ("res3", "68c"),
-]
-
-pa_task_config_dtype = np.dtype(pa_task_config)
-
-pa_beam = [
-    ('beam_index', 'i4'),  
-    ('beam_type', 'i4'),  
-    ('sub_pulse_number', 'i4'),  
-    ('tx_beam_direction', 'f4'),  
-    ('tx_beam_width_h', 'f4'),  
-    ('tx_beam_width_v', 'f4'),  
-    ('tx_beam_gain', 'f4'),  
-    ('reserved_00', '100c'),  
-    ('sub_pulse_strategy', 'i4'),  
-    ('sub_pulse_modulation', 'i4'),  
-    ('sub_pulse_frequency', 'f4'),  
-    ('sub_pulse_band_width', 'f4'),
-    ('sub_pulse_width', 'i4'),  
-    ('reserved_01', '492c'),
-]
-
-pa_beam_dtype = np.dtype(pa_beam)
-
-pa_cut_config = [
-    ('cut_index', 'i2'),  
-    ('tx_beam_index', 'i2'),  
-    ('elev', 'f4'),  
-    ('tx_beam_gain', 'f4'),  
-    ('rx_beam_width_h', 'f4'),  
-    ('rx_beam_width_v', 'f4'),  
-    ('rx_beam_gain', 'f4'),  
-    ('process_mode', 'i4'),  
-    ('wave_form', 'i4'),  
-    ('n1_prf_1', 'f4'),  
-    ('n1_prf_2', 'f4'),  
-    ('n2_prf_1', 'f4'),  
-    ('n2_prf_2', 'f4'),  
-    ('unfold_mode', 'i4'),  
-    ('azimuth', 'f4'),  
-    ('start_angle', 'f4'),  
-    ('end_angle', 'f4'),  
-    ('angle_resolution', 'f4'),  
-    ('scan_speed', 'f4'),  
-    ('log_reso', 'f4'),  
-    ('dop_reso', 'f4'),  
-    ('max_range1', 'i4'),  
-    ('max_range2', 'i4'),  
-    ('start_range', 'i4'),  
-    ('sample_1', 'i4'),  
-    ('sample_2', 'i4'),  
-    ('phase_mode', 'i4'),  
-    ('atmospheric_loss', 'f4'),  
-    ('nyquist_spd', 'f4'),  
-    ('moments_mask', 'i8'),  
-    ('moments_size_mask', 'i8'),  
-    ('misc_filter_mask', 'i4'),  
-    ('sqi_threshold', 'f4'),  
-    ('sig_threshold', 'f4'),  
-    ('csr_threshold', 'f4'),  
-    ('log_threshold', 'f4'),  
-    ('cpa_threshold', 'f4'),  
-    ('pmi_threshold', 'f4'),  
-    ('dplog_threshold', 'f4'),  
-    ('thresholds_reserved', '4c'),  
-    ('dbt_mask', 'i4'),  
-    ('dbz_mask', 'i4'),  
-    ('velocity', 'i4'),  
-    ('spectrum_width_mask', 'i4'),  
-    ('zdr_mask', 'i4'),  
-    ('mask_reserved', '12c'),  
-    ('scan_sync', '4c'),  
-    ('direction', 'i4'),  
-    ('ground_clutter_classifier_type', 'i2'),  
-    ('ground_clutter_filter_type', 'i2'),  
-    ('ground_clutter_filter_notch_width', 'i2'),  
-    ('ground_clutter_filter_window', 'i2'),  
-    ('reserved', '44c')
-]
-
-pa_cut_config_dtype = np.dtype(pa_cut_config)
-
-pa_radial_header = [
-    ("radial_state", "i4"),
-    ("spot_blank", "i4"),
-    ("seq_number", "i4"),
-    ("radial_number", "i4"),
-    ("elevation_number", "i4"),
-    ("azimuth", "f4"),
-    ("elevation", "f4"),
-    ("seconds", "i8"),
-    ("microseconds", "i4"),
-    ("data_length", "i4"),
-    ("moment_number", "i4"),
-    ("scan_beam_index", "i2"),
-    ("hori_est_noise", "i2"),
-    ("vert_est_noise", "i2"),
-    ("zip_type", "i4"), # acctualy it's ref flag,ziptype is reserved
-    ("res6", "70c"),
-]
-
-pa_radial_header_dtype = np.dtype(pa_radial_header)
-
-l3_radial_header = [
-    ("dtype", "i4"),
-    ("scale", "i4"),
-    ("offset", "i4"),
-    ("bin_length", "i2"),
-    ("flags", "i2"),
-    ("reso", "i4"),
-    ("start_range", "i4"),
-    ("max_range", "i4"),
-    ("nradial", "i4"),
-    ("max_val", "i4"),
-    ("range_of_max", "i4"),
-    ("az_of_max", "f4"),
-    ("min_val", "i4"),
-    ("range_of_min", "i4"),
-    ("az_of_min", "f4"),
-    ("res", "8c"),
-]
-
-l3_radial_header_dtype = np.dtype(l3_radial_header)
-
-l3_radial_block = [
-    ("start_az", "f4"),
-    ("angular_reso", "f4"),
-    ("nbins", "i4"),
-    ("res", "20c"),
-]
-
-l3_radial_block_dtype = np.dtype(l3_radial_block)
-
-l3_raster_header = [
-    ("dtype", "i4"),
-    ("scale", "i4"),
-    ("offset", "i4"),
-    ("bin_length", "i2"),
-    ("flags", "i2"),
-    ("row_reso", "i4"),
-    ("col_reso", "i4"),
-    ("row_side_length", "i4"),
-    ("col_side_length", "i4"),
-    ("max_val", "i4"),
-    ("range_of_max", "i4"),
-    ("az_of_max", "f4"),
-    ("min_val", "i4"),
-    ("range_of_min", "i4"),
-    ("az_of_min", "f4"),
-    ("res", "8c"),
-]
-
-l3_raster_header_dtype = np.dtype(l3_raster_header)
-
-l3_hail_table = [
-    ("hail_id", "i4"),
-    ("hail_azimuth", "f4"),
-    ("hail_range", "i4"),
-    ("hail_possibility", "i4"),
-    ("hail_severe_possibility", "i4"),
-    ("hail_size", "f4"),
-    ("rcm", "i4"),
-]
-
-l3_hail_table_dtype = np.dtype(l3_hail_table)
-
-l3_meso_table = [
-    ("feature_id", "i4"),
-    ("storm_id", "i4"),
-    ("meso_azimuth", "f4"),
-    ("meso_range", "i4"),
-    ("meso_elevation", "f4"),
-    ("meso_avgshr", "f4"),
-    ("meso_height", "i4"),
-    ("meso_azdia", "i4"),
-    ("meso_radius", "i4"),
-    ("meso_avgrv", "f4"),
-    ("meso_mxrv", "f4"),
-    ("meso_top", "i4"),
-    ("meso_base", "i4"),
-    ("meso_baseazim", "f4"),
-    ("meso_baserange", "i4"),
-    ("meso_baseelevation", "f4"),
-    ("meso_mxtanshr", "f4"),
-]
-
-l3_meso_table_dtype = np.dtype(l3_meso_table)
-
-l3_feature_table = [
-    ("feature_id", "i4"),
-    ("storm_id", "i4"),
-    ("feature_type", "i4"),
-    ("feature_azimuth", "f4"),
-    ("feature_range", "i4"),
-    ("feature_elevation", "f4"),
-    ("feature_avgshr", "f4"),
-    ("feature_height", "i4"),
-    ("feature_azdia", "i4"),
-    ("feature_radius", "i4"),
-    ("feature_avgrv", "f4"),
-    ("feature_mxrv", "f4"),
-    ("feature_top", "i4"),
-    ("feature_base", "i4"),
-    ("feature_baseazim", "f4"),
-    ("feature_baserange", "i4"),
-    ("feature_baseelevation", "f4"),
-    ("feature_mxtanshr", "f4"),
-]
-
-l3_feature_table_dtype = np.dtype(l3_feature_table)
-
-l3_tvs_table = [
-    ("tvs_id", "i4"),
-    ("tvs_stormtype", "i4"),
-    ("tvs_azimuth", "f4"),
-    ("tvs_range", "i4"),
-    ("tvs_elevation", "f4"),
-    ("tvs_lldv", "f4"),
-    ("tvs_avgdv", "f4"),
-    ("tvs_mxdv", "f4"),
-    ("tvs_mxdvhgt", "i4"),
-    ("tvs_depth", "i4"),
-    ("tvs_base", "i4"),
-    ("tvs_top", "i4"),
-    ("tvs_mxshr", "f4"),
-    ("tvs_mxshrhgt", "i4"),
-]
-
-l3_tvs_table_dtype = np.dtype(l3_tvs_table)
-
-l3_sti_header = [
-    ("num_of_storms", "i4"),
-    ("num_of_continuous_storms", "i4"),
-    ("num_of_components", "i4"),
-    ("avg_speed", "f4"),
-    ("avg_direction", "f4"),
-]
-
-l3_sti_header_dtype = np.dtype(l3_sti_header)
-
-l3_sti_motion = [
-    ("azimuth", "f4"),
-    ("range", "i4"),
-    ("speed", "f4"),
-    ("direction", "f4"),
-    ("forecast_error", "i4"),
-    ("mean_forecast_error", "i4"),
-]
-
-l3_sti_motion_dtype = np.dtype(l3_sti_motion)
-
-l3_sti_position = [
-    ("azimuth", "f4"),
-    ("range", "i4"),
-    ("volume_time", "i4"),
-]
-
-l3_sti_position_dtype = np.dtype(l3_sti_position)
-
-l3_sti_attribute = [
-    ("id", "i4"),
-    ("type", "i4"),
-    ("num_of_volumes", "i4"),
-    ("azimuth", "f4"),
-    ("range", "i4"),
-    ("height", "i4"),
-    ("max_ref", "f4"),
-    ("max_ref_height", "i4"),
-    ("vil", "f4"),
-    ("num_of_components", "i4"),
-    ("index_of_first", "i4"),
-    ("top_height", "i4"),
-    ("index_of_top", "i4"),
-    ("bottom_height", "i4"),
-    ("index_of_bottom", "i4"),
-]
-
-l3_sti_attribute_dtype = np.dtype(l3_sti_attribute)
-
-l3_sti_component = [
-    ("height", "i4"),
-    ("max_ref", "f4"),
-    ("index_of_next", "i4"),
-]
-
-l3_sti_component_dtype = np.dtype(l3_sti_component)
-
-l3_sti_adaptation = [
-    ("def_dir", "i4"),
-    ("def_spd", "f4"),
-    ("max_vtime", "i4"),
-    ("num_of_past_volume", "i4"),
-    ("corr_speed", "f4"),
-    ("min_speed", "f4"),
-    ("allow_error", "i4"),
-    ("frc_intvl", "i4"),
-    ("num_frc_intvl", "i4"),
-    ("err_intvl", "i4"),
-]
-
-l3_sti_adaptation_dtype = np.dtype(l3_sti_adaptation)
-
-l3_vwp_header = [
-    ("nyquist_velocity", "f4"),
-    ("number_of_vols", "i4"),
-    ("wind_speed_max", "f4"),
-    ("wind_direction_max", "f4"),
-    ("height_max", "f4"),
-    ("res", "12c"),
-]
-
-l3_vwp_header_dtype = np.dtype(l3_vwp_header)
-
-l3_vwp_table = [
-    ("start_time", "i4"),
-    ("height", "i4"),
-    ("fitvalid", "i4"),
-    ("wind_direction", "f4"),
-    ("wind_speed", "f4"),
-    ("rms_std", "f4"),
-    ("res", "8c"),
-]
-
-l3_vwp_table_dtype = np.dtype(l3_vwp_table)
-
-l3_swp = [
-    ("range", "i4"),
-    ("azimuth", "f4"),
-    ("swp", "i4"),
-]
-
-l3_swp_dtype = np.dtype(l3_swp)
-
-l3_uam = [
-    ("range", "i4"),
-    ("azimuth", "f4"),
-    ("a", "i4"),
-    ("b", "i4"),
-    ("deg", "i4"),
-    ("max1", "f4"),
-    ("max2", "f4"),
-    ("max3", "f4"),
-    ("max4", "f4"),
-    ("max5", "f4"),
-    ("area", "f4"),
-]
-
-l3_uam_dtype = np.dtype(l3_uam)
-
-l3_wer_header = [
-    ("elevation", "f4"),
-    ("scan_time", "i4"),
-    ("center_height", "i4"),
-    ("res", "20c"),
-]
-
-l3_wer_header_dtype = np.dtype(l3_wer_header)
-
 # SDD 结构化 dtype 别名
 SDD_header = generic_header_dtype
 SDD_site = site_config_dtype
@@ -582,7 +186,7 @@ SDD_mom_header = moment_header_dtype
 """CINRAD 标准格式（SAD/FMT 等）体积基数据轻量读取。
 
 解析站点与任务头、各仰角径向产品，提供 PPI 数组、距离轴、门经纬高等查询接口。
-附属实现：供 ``cli/radar_grid_cli`` 读标准格式基数据；仅依赖标准库与 numpy。
+供 ``cli/radar_cli`` 与 ``cli/radar_grid_cli`` 读标准格式基数据；仅依赖标准库与 numpy。
 """
 
 import numpy as np
@@ -594,6 +198,7 @@ from collections import defaultdict
 
 EARTH_RADIUS_KM = 6371.0
 K_EARTH = 4.0 / 3.0
+AEQD_RADIUS_M = 6370997.0  # 方位等距投影球半径（与 Py-ART 一致）
 RADAR_HEIGHT_SOURCE = "ground_height"
 
 
@@ -627,11 +232,23 @@ def beam_height_km(range_km, elev_deg, radar_height_km=0.0):
     """
     elev_rad = np.deg2rad(elev_deg)
     re = K_EARTH * EARTH_RADIUS_KM
-    return radar_height_km + range_km * np.sin(elev_rad) + (range_km ** 2) / (2.0 * re)
+    # 4/3 等效地球半径下的精确式（与 Py-ART antenna_to_cartesian 的 z 一致）
+    z = np.sqrt(range_km ** 2 + re ** 2 + 2.0 * range_km * re * np.sin(elev_rad)) - re
+    return radar_height_km + z
 
 
 def gate_longitude_latitude_km(range_km, azimuth_deg, elev_deg, centerlon, centerlat):
-    """由斜距 / 方位 / 仰角估算各库的经纬度（平面近似）。
+    """由斜距 / 方位 / 仰角计算各库的经纬度。
+
+    与 Py-ART 的做法一致，分两步：
+
+    1. 4/3 等效地球半径下，斜距 → 波束高度 ``z`` 与地面弧长 ``s``
+       （``s = R_eff * arcsin(r * cos(el) / (R_eff + z))``），再按方位分解为平面 ``x, y``；
+    2. 以站点为中心的球面方位等距投影（Snyder, 1987）把 ``x, y`` 换成经纬度，
+       球半径取 6370997 m。
+
+    不依赖 Py-ART / pyproj。相比平面近似（每度 111 km、不含曲率），远距离
+    （数百公里）的位置偏差可从数公里降到约 0.5 km。
 
     参数:
         range_km: 距离轴，形状 ``(ngate,)``，单位 km。
@@ -643,22 +260,35 @@ def gate_longitude_latitude_km(range_km, azimuth_deg, elev_deg, centerlon, cente
     返回:
         ``(lon, lat)``，均为形状 ``(naz, ngate)`` 的 ``ndarray``，单位度。
     """
-    az_rad = np.deg2rad(azimuth_deg)
-    elev_rad = np.deg2rad(elev_deg)
+    az_rad = np.deg2rad(np.asarray(azimuth_deg, dtype=np.float64))[:, np.newaxis]
+    elev_rad = np.deg2rad(np.asarray(elev_deg, dtype=np.float64))[:, np.newaxis]
+    r = np.asarray(range_km, dtype=np.float64)[np.newaxis, :] * 1000.0  # m
 
-    north_km = (
-        np.cos(az_rad)[:, np.newaxis]
-        * range_km[np.newaxis, :]
-        * np.cos(elev_rad)[:, np.newaxis]
-    )
-    east_km = (
-        np.sin(az_rad)[:, np.newaxis]
-        * range_km[np.newaxis, :]
-        * np.cos(elev_rad)[:, np.newaxis]
-    )
+    # 1) 雷达坐标 → 平面 (x, y)，m
+    r_eff = K_EARTH * EARTH_RADIUS_KM * 1000.0
+    z = np.sqrt(r ** 2 + r_eff ** 2 + 2.0 * r * r_eff * np.sin(elev_rad)) - r_eff
+    s = r_eff * np.arcsin(r * np.cos(elev_rad) / (r_eff + z))  # 地面弧长
+    x = s * np.sin(az_rad)
+    y = s * np.cos(az_rad)
 
-    lat = centerlat + north_km / 111.0
-    lon = centerlon + east_km / (111.0 * np.cos(np.deg2rad(lat)))
+    # 2) 球面方位等距投影 → 经纬度
+    lat0 = np.deg2rad(float(centerlat))
+    lon0 = np.deg2rad(float(centerlon))
+    rho = np.hypot(x, y)
+    c = rho / AEQD_RADIUS_M
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sin_lat = np.cos(c) * np.sin(lat0) + y * np.sin(c) * np.cos(lat0) / rho
+    lat = np.rad2deg(np.arcsin(np.clip(sin_lat, -1.0, 1.0)))
+    lat = np.where(rho == 0, float(centerlat), lat)
+    lon = np.rad2deg(
+        lon0
+        + np.arctan2(
+            x * np.sin(c),
+            rho * np.cos(lat0) * np.cos(c) - y * np.sin(lat0) * np.sin(c),
+        )
+    )
+    lon = np.where(lon > 180.0, lon - 360.0, lon)
+    lon = np.where(lon < -180.0, lon + 360.0, lon)
     return lon, lat
 
 
@@ -1292,14 +922,8 @@ class StandardDataLite:
         return result
 
 
-def load_standard_radar(file):
-    """读取 CINRAD 标准格式体积基数据（路径自动识别 gzip/bz2）。"""
-    return StandardDataLite(file)
-
-
 __all__ = [
     "RadarDecodeError",
     "StandardDataLite",
-    "load_standard_radar",
     "prepare_file",
 ]

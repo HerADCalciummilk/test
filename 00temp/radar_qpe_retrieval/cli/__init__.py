@@ -11,24 +11,18 @@ def main(argv: Optional[Sequence[str]] = None):
     """列出本包命令行入口。"""
     del argv
     lines = [
-        "radar_qpe_retrieval 命令行（在本包目录执行，先看 --help）：",
+        "radar_qpe_retrieval 命令行（在 00temp 目录执行，参数均为 key=value）：",
         "",
-        "极坐标质控：",
-        "  python cli/radar_qc_cli.py --help",
-        "  python cli/radar_qc_cli.py --input-path PATH "
-        "[--dem-path DEM] [--refl-output-path OUT] [--config PATH]",
-        "  python -m cli.radar_qc_cli --help",
+        "QPE 降水反演（主入口）：",
+        "  python -m radar_qpe_retrieval method=z refl_path=PATH [output_path=PATH]",
         "",
-        "基数据→经纬网格（附属，无质控；轻量读入，无 cinrad）：",
-        "  python cli/radar_grid_cli.py --help",
-        "  python cli/radar_grid_cli.py --input-path PATH --output-dir OUT "
-        "[--fields REF,KDP] [--radius 230]",
-        "  python -m cli.radar_grid_cli --help",
+        "基数据 → 极坐标质控 → 六维经纬网格（次入口 cli=qc）：",
+        "  python -m radar_qpe_retrieval cli=qc input_path=PATH refl_output_path=OUT "
+        "[kdp_output_path=OUT] [att_output_path=OUT] [dem_path=DEM]",
         "",
-        "QPE 降水反演：",
-        "  python cli/qpe.py --help",
-        "  python cli/qpe.py --method z --refl-path PATH [--output-path PATH] [--config PATH]",
-        "  python -m cli.qpe --help",
+        "基数据 → 经纬网格，无质控（次入口 cli=grid）：",
+        "  python -m radar_qpe_retrieval cli=grid input_path=PATH output_dir=OUT "
+        "[fields=REF,KDP] [radius=230] [volume=true]",
     ]
     print("\n".join(lines))
     return 0

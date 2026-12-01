@@ -14,6 +14,4 @@ for _p in (_shared_utils, _src_utils):
     if os.path.isdir(_p) and _p not in __path__:
         __path__.append(_p)
 
-from radar_qpe_retrieval.utils.grid_gate_filter import GridGateFilter
-
-__all__ = ["GridGateFilter"]
+__all__ = []

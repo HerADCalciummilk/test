@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""质控 CLI（radar_qc_cli）冒烟测试。"""
+"""质控次入口 CLI（radar_qpe_retrieval_qc_cli）冒烟测试。"""
 from __future__ import annotations
 
 import sys
@@ -14,24 +14,18 @@ for p in (TEMP, ROOT):
     if s not in sys.path:
         sys.path.insert(0, s)
 
-from radar_qpe_retrieval.cli.radar_qc_cli import RadarQcCli, process  # noqa: E402
-
-DATA = (
-    ROOT
-    / "resource"
-    / "data"
-    / "Z_RADR_I_Z9010_20250724192400_O_DOR_SAD_CAP_FMT.bin.bz2"
-)
+from radar_qpe_retrieval.cli.radar_qpe_retrieval_qc_cli import process  # noqa: E402
+from radar_qpe_retrieval.test._data import RADAR_FILE as DATA, needs_radar  # noqa: E402
 
 
-def test_radar_qc_cli_help_exits_zero():
-    with pytest.raises(SystemExit) as exc:
-        RadarQcCli().main(["--help"])
-    assert exc.value.code in (0, None)
+
+def test_process_requires_input_path():
+    with pytest.raises(ValueError, match="input_path"):
+        process()
 
 
-@pytest.mark.skipif(not DATA.is_file(), reason="sample radar volume missing")
-def test_process_writes_refl_kdp(tmp_path):
+@needs_radar
+def test_process_writes_refl_kdp_att(tmp_path):
     refl_out = tmp_path / "refl_qc.nc"
     kdp_out = tmp_path / "kdp_qc.nc"
     att_out = tmp_path / "att_qc.nc"
@@ -53,5 +47,5 @@ def test_process_writes_refl_kdp(tmp_path):
     assert kdp_out.is_file()
     assert result["refl"] is not None
     assert result["kdp"] is not None
-    if result["att"] is not None:
-        assert att_out.is_file()
+    assert result["att"] is not None
+    assert att_out.is_file()

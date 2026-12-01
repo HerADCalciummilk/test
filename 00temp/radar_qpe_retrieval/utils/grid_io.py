@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
-"""极坐标质控相关 I/O 辅助（非 CliBase 入口）。
+"""网格落盘辅助。
 
-命令行入口见 ``cli/radar_qc_cli.py``（``RadarQcCli`` / ``process``）。
-本模块提供 ``save_meteva_grid_to_netcdf``（float32 + CF ``_FillValue``），
+``save_meteva_grid_to_netcdf``：float32 + CF ``_FillValue``，
 避免 ``meb.write_griddata_to_nc`` 的 int32 缩放把 NaN 写坏。
 """
 from __future__ import annotations
@@ -33,7 +32,16 @@ def save_meteva_grid_to_netcdf(
     compression: bool = True,
     show: bool = False,
 ) -> Path:
-    """保存 meteva 网格为 NetCDF（float32 + CF ``_FillValue``）。"""
+    """保存 meteva 网格为 NetCDF（float32 + CF ``_FillValue``）。
+
+    参数:
+        grid_data: meteva 六维网格。
+        output_path: 输出路径（必填；父目录不存在会自动创建）。
+        compression: 是否 zlib 压缩。
+        show: 是否打印保存路径。
+    返回:
+        写出的路径。
+    """
     import meteva_base as meb
 
     if output_path is None:
