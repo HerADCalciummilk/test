@@ -30,8 +30,55 @@ member, level, time, dtime, lat, lon
 |----|------------------------------------------------|
 |单场约束|当前实现默认 `member/time/dtime` 为单值场，算法会进行上下文检查。|
 |缺测值|建议在调用前清洗 `_FillValue`、`missing_value` 和异常极值。|
-|空间坐标|若不传 `dx/dy`，部分算法会根据 `lat/lon` 自动估算；坐标应尽量等距。|
+|空间坐标|详见下文“空间坐标约定”。`steiner_conv_strat`、`feature_detection`、`conv_strat_raut` 需要等距的米制水平网格；`hydroclass_semisupervised` 逐点计算，不使用空间坐标。|
 |时间类型|`time` 建议为 `datetime64`，避免 `meteva_base` 网格反推失败。|
+
+### 空间坐标约定
+
+原 Py-ART 的 `steiner_conv_strat`、`feature_detection`、`conv_strat_raut` 接收的是 `Grid`，其 `x/y` 是等距的米制直角坐标（由雷达极坐标数据网格化得到）；`hydroclass_semisupervised` 接收的是 `radar` 对象，按射线、距离库逐点分类，不使用任何空间坐标。迁移后输入统一为六维网格，`lat/lon` 轴的含义按下表处理：
+
+|`lon/lat` 轴的实际含义|写法|适用算法|处理方式|
+|-----------------------|----|--------|--------|
+|真实经纬网格（范围较小）|`units` 为度或不写（经纬网格通常不写）|Steiner、FeatureDetection|内部用局地近似换算为米：`x=(lon-lon0)·111195·cos(lat_mean)`，`y=(lat-lat0)·111195`|
+|真实经纬网格（范围较大）|同上|Steiner、FeatureDetection|自动重采样到以网格中心为原点的方位等距（aeqd）平面网格，算法在平面网格上运行，结果最近邻映射回原经纬网格，见下文|
+|真实经纬网格（dx/dy 相差超过 5%）|同上|conv_strat_raut|重采样到各向同性（`dx=dy`）的 aeqd 平面网格，处理方式同上，见下文；dx/dy 已接近 1 的网格（如 qpe 包网格化输出）不重采样|
+|投影直角坐标（等距）|`lon/lat` 两个轴都写 `units="m"` 或 `"km"`|三个几何算法|直接按单位换算为米|
+|极坐标（lat=方位角，lon=距离库）|无需声明|仅 `hydroclass_semisupervised`|逐点计算，不使用坐标|
+
+使用约束：
+
+- **局地近似仅适用于较小范围，大范围自动等距重采样**。局地近似的纬向距离用整个网格中心纬度的 `cos(lat_mean)`，范围越大偏差越大：单站雷达（半幅约 230 km）边缘偏差约 ±1%～4%，半幅约 455 km 约 ±2%～9%（随纬度升高而增大）。当 `cos(lat)` 在网格边缘相对中心的偏差超过 5% 时，Steiner 与 FeatureDetection 会自动改为等距重采样；`conv_strat_raut` 的触发条件不同（见下一条）：
+  1. 以网格中心为原点建立方位等距（aeqd，球半径 6371 km）平面网格，分辨率取网格中心处一个经度步长（`dx`）和一个纬度步长（`dy`）分别对应的距离（显式传入 `dx/dy` 时取显式值）。注意 `dx ≈ cos(lat)·dy`，即 Steiner 与 FeatureDetection 的平面 `dx`、`dy` 不相等（这两个算法分别用 `dx`、`dy` 计算邻域与半径，不要求相等）；`conv_strat_raut` 在 `|dx/dy−1|` 超过 5% 时才重采样，并取两者的几何平均作为统一分辨率（`dx=dy`）；
+  2. 平面网格各点反投影为经纬度，在原网格上做三次样条插值（缺测先用最近有效值填充，再按双线性有效权重 ≥0.5 判定平面点是否有效）；
+  3. 算法在平面网格上运行；
+  4. 原网格每个点投影到平面，取最近的平面像元作为输出（分类结果不能平均）。
+
+  偏差不超过 5% 的小范围网格，Steiner 与 FeatureDetection 仍走局地近似，结果与重采样引入前完全一致。重采样依赖 `pyproj` 和 `scipy`，要求原网格 lat、lon 各自等距；平面网格像元数超过 1 亿时报错，请先裁剪输入。
+- **重采样的精度**。以解析回波场（定义在 aeqd 平面上）为参照，对比“重采样”和“仅局地近似”两种做法与参照结果的逐格点一致比例（24–36°N，cos 偏差 6.6%；20–50°N，cos 偏差 21.5%）：`feature_detection` 由约 0.889 提高到 0.987、0.989；`conv_strat_raut` 由 0.965、0.967 提高到 0.993、0.995；`steiner_conv_strat` 本来就接近一致（0.9994、0.9998），重采样后为 1.0000、0.9997，基本持平（Steiner 主要由 42 dBZ 强度阈值决定，对距离不敏感）。该对比使用的是合成场（平滑风暴加小尺度波动），仅供参考，实际资料的差异需用真实数据验证。上述 `conv_strat_raut` 数字基于改动前 dx≠dy 的平面，改为各向同性平面后未重新做该对比。
+- **Raut 结果的变化**。ACHN 规则经纬网格（约 982 m × 1112 m，dx/dy≈0.88）改为各向同性平面（1045 m）后，与改动前在有效格点上的一致率为 93.6%；对流核心 2115 → 2023（约 −4.3%），层状 17796 → 17841，混合 3301 → 3330；`dx/dy` 警告消失。这一变化的精度尚未用真实资料验证。qpe 包网格化的 Z9010 基数据（dx/dy≈1.0001）不触发重采样，结果与改动前完全一致。
+- **投影直角坐标必须声明单位**。没有 `units` 的 `lon/lat` 会被当作经纬度；若取值超出经纬度范围（|lat|>90 或 |lon|>360）会直接报错，取值在范围内（如 0～50 km）则无法识别，只能靠 `units` 区分。
+- `lon` **与** `lat` **单位必须一致**。只有一个轴能换算为米时报错。
+- **显式传入的** `dx/dy` **需与坐标间距一致**。`steiner_conv_strat` 同时用 `dx/dy` 划定邻域、用 `x/y` 计算距离，相差超过 5% 会报错；`feature_detection` 只用 `dx/dy`，相差超过 5% 给出警告。
+- **网格与分辨率要求**。三个几何算法都要求规则网格（`lat`、`lon` 各自等距）。`dx`、`dy` 的要求不同：`conv_strat_raut` 的小波要求 `dx≈dy`，`|dx/dy−1|` 超过 5% 时只给警告（真实经纬网格会先按上条重采样）；`steiner_conv_strat` 与 `feature_detection` 分别用 `dx`、`dy` 计算邻域与半径，不要求 `dx=dy`。
+- **极坐标数据不能传给三个几何算法**。极坐标套在 `lat/lon` 轴上不满足规则网格的要求。
+
+### 层坐标约定（`level` 为高度，不是仰角）
+
+Py-ART 的几何算法接收的是等高面（CAPPI）体：`grid.z` 为高度（米），`steiner_conv_strat` 的 `work_level` 与 `feature_detection` 的 `level_m` 是目标高度（米），内部取 `argmin(|z − 目标高度|)` 选层；`conv_strat_raut` 的 `cappi_level` 是该高度轴上的**层索引**。迁移后对应关系为：
+
+|参数|取值含义|对应的 `level` 坐标|
+|----|--------|--------------------|
+|`work_level`、`level_m`|目标高度（米）|`level` 必须是高度（米）|
+|`cappi_level`|`level` 轴上的层索引（0 起）|`level` 必须是高度（米），索引对应某一等高面|
+
+按仰角体扫网格化得到的体（如 `radar_qpe_retrieval` 的网格化输出，`level` 是仰角（度），属性 `level_type='elevation'`）**不能直接传给这三个算法**：层之间的高度随距离变化，不是等高面，`work_level=3000` 只会选到仰角最接近 3000 的层，没有意义。需要先用 `ElevationToCAPPIPlugin` 转成高度体（§5.2）：
+
+- 输入：六维体扫网格，`level` 为仰角（度）。`attrs` 需含 `site_latitude`、`site_longitude`、`site_alt_m` 与 `elevation_deg`（各层仰角，与 `level` 一一对应），这些属性由 qpe 包网格化时写入。
+- 做法：按到站点的大圆距离 `s` 和仰角 `θ`，用 4/3 等效地球半径计算各像元的波束高度 `h = Rm/(cos φ − sin φ·tan θ) − Rm`（`Rm = 4/3·6371000 m`，`φ = s/Rm`，加站点海拔得海拔高度）；对每个目标高度，在每个像元上取波束高度包住它的相邻两个仰角层，按高度线性插值（dBZ 上线性插值）。
+- 缺测：目标高度低于最低仰角波束、高于最高仰角波束（含雷达顶空盲区），或相邻两层任一缺测时输出 NaN。以 Z9010 的 VCP 为例，最低仰角（0.48°）波束约 165 km 处才到 3 km 高度，更远处没有 3 km 的数据；最高仰角（19.51°）在 3 km 高度对应的盲区半径约 8 km。
+- 插值方式的选择：对 Z9010 两个体扫的留一法检验（逐个抽掉中间仰角层，用上下两层重建，约 197 万个样本）中，dBZ 上线性插值 MAE 3.93 dB、RMSE 5.21 dB、偏差 −0.81 dB，优于 Z 线性插值（4.35、5.76、+1.33）和最近层（5.51、7.22、−0.18）；Z 线性插值只在最低和最高层附近更好。该检验的误差含网格化噪声、且抽掉一层后层间距翻倍，仅作为方法之间的相对比较，数据只有一部雷达的两个体扫。
+- 高度误差：像元中心到站点的距离与该像元实际取到的雷达库相差不超过一个像元，对应的波束高度差约 10～15 m。
+- 输出的 `level` 为高度（米），`level_type='height'`，可直接送入三个算法，`work_level`、`level_m` 取输出 `level` 中的高度；`conv_strat_raut` 的 `cappi_level` 取该高度在输出 `level` 中的索引。
 
 ## 3. 算法函数清单
 
@@ -119,13 +166,13 @@ $$
 
 $Z_{\mathrm{core}}$ = `always_core_thres`（默认 42 dBZ）。
 
-`use_cosine=False` 时使用标量差值判据（`use_addition=True` 时 $\Delta Z = a$；`False` 时 $\Delta Z = \max(a \cdot Z_{\mathrm{bkg}} - Z_{\mathrm{bkg}},\, 0)$）。
+`use_cosine=False` 时使用标量差值判据（`use_addition=True` 时 $\Delta Z = a$；`False` 时 $\Delta Z = \max(a \cdot Z_{\mathrm{bkg}} - Z_{\mathrm{bkg}}, 0)$）。
 
 **半径扩张**：按 $Z_{\mathrm{bkg}}$ 分段赋予扩张半径 $R_{\mathrm{feat}}$（km，最大 `max_rad_km`，默认 5 km），对核心做二值膨胀，将邻域标为特征回波。
 
-**最终分类**（默认标签值）：先赋背景 `bkgd_val`=1；核心及扩张区为 `feat_val`=2；$Z_{\mathrm{dBZ}} < \mathtt{weak\_echo\_thres}$（默认 5）为 `weakecho`=3；$Z_{\mathrm{dBZ}} < \mathtt{min\_val\_used}$（默认 5）为 `nosfcecho`=0。
+**最终分类**（默认标签值）：先赋背景 `bkgd_val`=1；核心及扩张区为 `feat_val`=2；$Z_{\mathrm{dBZ}} < \mathtt{weakechothres}$（默认 5）为 `weakecho`=3；$Z_{\mathrm{dBZ}} < \mathtt{minvalused}$（默认 5）为 `nosfcecho`=0。
 
-`estimate_flag=True` 时，另对 $Z_{\mathrm{dBZ}} \pm \mathtt{estimate\_offset}$（默认 5 dBZ）各运行一次，输出 `feature_under` / `feature_over`。
+`estimate_flag=True` 时，另对 $Z_{\mathrm{dBZ}} \pm \mathtt{estimateoffset}$（默认 5 dBZ）各运行一次，输出 `feature_under` / `feature_over`。
 
 **核心处理流程**
 
@@ -146,7 +193,7 @@ flowchart TD
 
 对 `var_names` 中每个变量先标准化到 $[-1,1]$，再与各类质心 $\mathbf{c}_k$ 计算加权欧氏距离，取最近质心为类别。
 
-**相对高度 `relH`**（由温度场构造，`temp_ref=temperature`）：
+**相对高度** `relH`（由温度场构造，`temp_ref=temperature`）：
 
 $$
 \mathrm{relH} = T \cdot \frac{1000}{\mathtt{lapse\_rate}}, \quad \hat{x} = \frac{2}{1 + e^{-0.005 \cdot \mathrm{relH}}} - 1
@@ -236,14 +283,14 @@ $$
 
 分类判据（按源码 `label_classes` 顺序求值；默认阈值；`override_checks=False` 时部分阈值会被夹紧到推荐范围）：
 
-|条件|类别|
-|----|----|
-|$W \ge W_{\mathrm{core}}$ 且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{conv\_min}}$|3 对流核心|
-|$W_{\mathrm{conv}} \le W < W_{\mathrm{core}}$ 且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{conv\_min}}$|2 过渡混合|
-|以上均不满足且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{min}}$|1 层状|
-|其他|0 未分类（缺测掩膜）|
+| 条件                                                                                          | 类别          |
+| ------------------------------------------------------------------------------------------- | ----------- |
+| $W \ge W_{\mathrm{core}}$ 且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{convmin}}$                     | 3 对流核心      |
+| $W_{\mathrm{conv}} \le W < W_{\mathrm{core}}$ 且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{convmin}}$ | 2 过渡混合      |
+| 以上均不满足且 $Z_{\mathrm{dBZ}} \ge Z_{\mathrm{min}}$                                             | 1 层状        |
+| 其他                                                                                          | 0 未分类（缺测掩膜） |
 
-默认：$W_{\mathrm{core}}$=`core_wt_threshold`=5，$W_{\mathrm{conv}}$=`conv_wt_threshold`=1.5，$Z_{\mathrm{min}}$=`min_reflectivity`=5，$Z_{\mathrm{conv\_min}}$=`conv_min_refl`=25 dBZ。`conv_core_threshold`（默认 42 dBZ）在实现中会被后续判据覆盖，一般不单独生效（汇总见 §10）。
+默认：$W_{\mathrm{core}}$=`core_wt_threshold`=5，$W_{\mathrm{conv}}$=`conv_wt_threshold`=1.5，$Z_{\mathrm{min}}$=`min_reflectivity`=5，$Z_{\mathrm{convmin}}$=`conv_min_refl`=25 dBZ。`conv_core_threshold`（默认 42 dBZ）在实现中会被后续判据覆盖，一般不单独生效（汇总见 §10）。
 
 **核心处理流程**
 
@@ -268,6 +315,7 @@ flowchart TD
 
 |插件类|对应算法函数|说明|
 |--------------------------------|---------------------------|----------------|
+|`ElevationToCAPPIPlugin`（`radar_echo_classification.src.cappi`）|无（预处理）|仰角体扫经纬网格 → 等高面（CAPPI）体扫网格，见 §2“层坐标约定”。|
 |`SteinerConvStratPlugin`|`steiner_conv_strat`|Steiner 层状/对流分类。|
 |`FeatureDetectionPlugin`|`feature_detection`|特征识别，返回多字段字典。|
 |`HydroclassSemisupervisedPlugin`|`hydroclass_semisupervised`|水凝物分类，返回多字段字典。|
@@ -275,11 +323,11 @@ flowchart TD
 
 统一说明：
 
-- 插件类仅做参数转发，不新增算法计算逻辑；参数语义与对应算法函数一致。
+- 四个分类插件仅做参数转发，不新增算法计算逻辑；参数语义与对应算法函数一致。`ElevationToCAPPIPlugin` 是预处理插件，不对应 Py-ART 函数。
 - 文档分层与 `qpe` 插件对齐，便于 IDE 提示：
   - **类 docstring**：算法功能概述、核心流程、输出类别/字段含义；
-  - **`__init__` docstring**：构造参数说明（实例化 `Plugin(...)` 时可见）；
-  - **`process` docstring**：运行时输入与返回值（调用 `.process(...)` 时可见）。
+  - `__init__` **docstring**：构造参数说明（实例化 `Plugin(...)` 时可见）；
+  - `process` **docstring**：运行时输入与返回值（调用 `.process(...)` 时可见）。
 - 各算法核心处理流程见 §4 各小节流程图；插件 `process` 内部调用同名算法函数。
 
 ### 5.1 插件类参数对照
@@ -385,6 +433,16 @@ raut = ConvStratRautPlugin(cappi_level=0)
 raut_cls = raut(refl)
 ```
 
+仰角体扫（qpe 包网格化输出，`level` 为仰角）先转成高度体再分类：
+
+```python
+from radar_echo_classification.src import ElevationToCAPPIPlugin, SteinerConvStratPlugin
+
+# volume: level=仰角（度），attrs 含 site_latitude / site_longitude / site_alt_m / elevation_deg
+cappi = ElevationToCAPPIPlugin(heights=[1000, 2000, 3000, 4000, 5000]).process(volume)
+steiner_cls = SteinerConvStratPlugin(work_level=3000.0).process(cappi)  # level 为高度（米）
+```
+
 ## 6. 直接调用算法函数
 
 ```python
@@ -407,6 +465,7 @@ raut_cls = conv_strat_raut(refl, cappi_level=0)
 
 |脚本|算法|
 |---|---|
+|`radar_echo_classification/cli/elevation_to_cappi_cli.py`|仰角体扫转等高面（CAPPI），三个几何算法的上游预处理|
 |`radar_echo_classification/cli/radar_echo_classification_cli.py`|Steiner 对流/层状分类|
 |`radar_echo_classification/cli/feature_detection_cli.py`|自适应特征识别|
 |`radar_echo_classification/cli/conv_strat_raut_cli.py`|Raut 小波对流/层状分类|
@@ -415,6 +474,7 @@ raut_cls = conv_strat_raut(refl, cappi_level=0)
 也可直接运行示例脚本（需先修改脚本底部路径与参数）：
 
 ```powershell
+python radar_echo_classification/cli/elevation_to_cappi_cli.py
 python radar_echo_classification/cli/radar_echo_classification_cli.py
 python radar_echo_classification/cli/feature_detection_cli.py
 python radar_echo_classification/cli/conv_strat_raut_cli.py
@@ -425,6 +485,26 @@ python radar_echo_classification/cli/hydroclass_semisupervised_cli.py
 
 ```powershell
 python -m radar_echo_classification.cli
+```
+
+### 7.0 elevation_to_cappi 示例
+
+输入为仰角体扫 NetCDF（`level` 为仰角；可由 `radar_qpe_retrieval` 的 `cli=grid` 且 `volume=true` 网格化得到，无需质控）。
+
+```python
+from radar_echo_classification.cli.elevation_to_cappi_cli import process
+
+process(
+    volume_path="PATH/to/elevation_volume.nc",
+    heights=[1000, 2000, 3000, 4000, 5000],
+    output_path="cappi.nc",
+)
+```
+
+在本包目录用命令行执行（`heights` 用逗号分隔）：
+
+```powershell
+python -m cli elevation_to_cappi volume_path=PATH/to/elevation_volume.nc heights=1000,2000,3000 output_path=cappi.nc
 ```
 
 ### 7.1 steiner_conv_strat 示例
@@ -485,6 +565,7 @@ process(
 
 |脚本 `process`|必需输入参数|关键可选参数|
 |---|---|---|
+|`elevation_to_cappi_cli`|`volume_path`|`heights` `earth_radius_factor` `reference` `output_path`|
 |`radar_echo_classification_cli`|`refl_path`|`dx` `dy` `intense` `work_level` `peak_relation` `area_relation` `bkg_rad` `use_intense`|
 |`feature_detection_cli`|`field_data_path`|`result_key` `dx` `dy` `level_m` `remove_small_objects` `binary_close` 等|
 |`conv_strat_raut_cli`|`refl_path`|`cappi_level` 及各阈值参数|
@@ -498,6 +579,16 @@ process(
 - `output_path` 非空时写出 NetCDF（`save_echo_class_grid_to_netcdf`：float32 + CF 缺测）；为空则只返回内存结果。CLI 样例输入也应用同一写盘方式，避免 `meteva_base.write_griddata_to_nc` 默认 int32/`scale_factor=0.001` 量化导致边界格点分类翻转。
 
 ### 7.6 CLI 参数详表
+
+#### 0) `elevation_to_cappi_cli.process`
+
+|参数|类型|必填|默认值|说明|
+|---|---|---|---|---|
+|`volume_path`|文件路径|是|-|仰角体扫网格数据文件（`level` 为仰角，属性含站点经纬度、海拔与各层仰角）。|
+|`heights`|`list[float]`|否|`None`|输出高度（米），命令行写 `heights=1000,2000`；为空时取 500～10000 m、间隔 500 m。|
+|`earth_radius_factor`|`float`|否|`4/3`|等效地球半径系数。|
+|`reference`|`str`|否|`msl`|`heights` 的参考面：`msl` 海拔，`site` 高于雷达站。|
+|`output_path`|文件路径|否|-|输出 nc 路径。|
 
 #### a) `radar_echo_classification_cli.process`
 
@@ -571,8 +662,11 @@ python -m pytest radar_echo_classification/test -q
 |`test_echo_class.py`|算法函数：与底层核心逻辑一致、输出形状/字段；水凝物频段选择（attrs / `radar_freq` / C 波段回退）|9|
 |`test_echo_class_plugin.py`|四个插件类可构造并返回正确网格或结果字典|4|
 |`test_echo_class_cli.py`|四个 CLI `process` 与对应插件结果一致（输入来自 `cli_input/`）|4|
+|`test_equidistant.py`|经纬网格重采样（aeqd）：触发条件、还原、缺测不扩散、Raut 的 dx/dy 条件重采样|14|
+|`test_grid_utils.py`|网格工具与坐标单位换算|9|
+|`test_cappi.py`|`ElevationToCAPPIPlugin`：线性剖面还原、波束高度处与原层一致、覆盖范围外与缺测邻层为 NaN、参考面、属性缺失/不一致报错、输出可送入 Steiner；CLI（合成仰角体）与插件一致、写盘读回、`heights` 字符串解析|19|
 
-**当前结果**：`17 passed`（本地全量跑通）。
+**当前结果**：`61 passed`（本地全量跑通）。
 
 与官方 Py-ART 的样例场逐格对比见 `radar_echo_classification/nbs/radar_echo_classification.ipynb`，不纳入上述 pytest 统计。
 

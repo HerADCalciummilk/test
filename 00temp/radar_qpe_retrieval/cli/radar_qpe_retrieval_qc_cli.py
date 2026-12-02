@@ -106,17 +106,22 @@ def process(
     )
     result = plugin.process(input_path, dem=dem)
 
+    # 次入口输出 QPE 用的三个场（插件默认的 grid_fields）
+    refl = result.levels.get("REF")
+    kdp = result.levels.get("KDP")
+    att = result.levels.get("ATT")
+
     if refl_output_path is not None:
-        save_meteva_grid_to_netcdf(result.refl, refl_output_path)
-    if kdp_output_path is not None and result.kdp is not None:
-        save_meteva_grid_to_netcdf(result.kdp, kdp_output_path)
-    if att_output_path is not None and result.att is not None:
-        save_meteva_grid_to_netcdf(result.att, att_output_path)
+        save_meteva_grid_to_netcdf(refl, refl_output_path)
+    if kdp_output_path is not None and kdp is not None:
+        save_meteva_grid_to_netcdf(kdp, kdp_output_path)
+    if att_output_path is not None and att is not None:
+        save_meteva_grid_to_netcdf(att, att_output_path)
 
     return {
-        "refl": result.refl,
-        "kdp": result.kdp,
-        "att": result.att,
+        "refl": refl,
+        "kdp": kdp,
+        "att": att,
         "sweeps": result.sweeps,
         "excluded": result.excluded,
     }

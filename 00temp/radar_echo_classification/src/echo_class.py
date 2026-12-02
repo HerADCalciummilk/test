@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import warnings
 from warnings import warn
 
 import meteva_base as meb
@@ -25,11 +26,12 @@ import xarray as xr
 
 from radar_echo_classification.src.utils._echo_class import _feature_detection, steiner_class_buff
 from radar_echo_classification.src.utils._echo_class_wt import calc_scale_break, wavelet_reclass
+from radar_echo_classification.src.utils._equidistant import maybe_equidistant
 from radar_echo_classification.src.utils._grid_utils import (
     _build_full_result,
     _build_level_result,
     _check_single_context,
-    _flatten_to_scan,
+    _level_lat_lon,
     _get_dx_dy,
     get_xy_in_meters,
 )
@@ -42,6 +44,9 @@ from radar_echo_classification.src.utils._hydro_utils import (
     _standardize,
 )
 from radar_echo_classification.utils.base_plugin import BasePlugin
+
+# conv_strat_raut 中 dx/dy 相对偏差（|dx/dy−1|）超过该值时视为各向异性：给出警告，并在真实经纬网格上重采样。
+_ASPECT_REL_TOL = 0.05
 
 
 class SteinerConvStratPlugin(BasePlugin):
@@ -290,8 +295,8 @@ class HydroclassSemisupervisedPlugin(BasePlugin):
        预检仅剔除明显填充值，物理极值由 ``_standardize`` 饱和到 ±1。
     2. 未提供 ``mass_centers`` 时，优先从输入 ``attrs['frequency']`` 选择
        频段质心，否则使用 ``radar_freq``，再否则回退 C 波段默认质心。
-    3. 将六维网格展平为扫描面，对各变量标准化后与质心做加权距离比较，
-       得到最近类别；可选计算熵与各类别比例场。
+    3. 取出 ``(level, lat, lon)``，对各变量标准化后逐格与质心做加权距离比较，
+       得到最近类别；可选计算熵与各类别比例场。层与层、格点与格点互不影响。
 
     主输出 ``hydro`` 类别编号：0=未分类，1=聚集物，2=冰晶，3=小雨，
     4=冰缘颗粒，5=雨水，6=垂直定向冰，7=湿雪，8=冰雹融化，
@@ -399,13 +404,16 @@ class ConvStratRautPlugin(BasePlugin):
 
     流程
     ----
-    1. 校验反射率网格，从经纬度自动估算水平分辨率 ``dx/dy``。
+    1. 校验反射率网格；真实经纬网格若 dx/dy 相差超过 5% 或纬向偏差过大，则重采样为各向同性的等距平面网格。
     2. 按 ``cappi_level``（高度值或层索引）选取目标 CAPPI 层。
     3. 依据 ``conv_scale_km`` 与网格分辨率计算小波尺度分割点，
        对反射率场做小波分解并按阈值重标记为层状、混合或对流核心。
 
     输出类别：0=未分类，1=层状，2=混合，3=对流核心。
-    水平分辨率由网格坐标自动估算，不对外暴露 dx/dy 参数。
+    水平分辨率由网格坐标自动估算，不对外暴露 dx/dy 参数。真实经纬网格（无长度单位）
+    若 |dx/dy−1| 超过 5%（如 0.01° 规则经纬网格，dx 约为 dy 的 0.88 倍）则先重采样到
+    各向同性（dx=dy）的方位等距平面，结果映射回原网格；dx/dy 已接近 1 的网格（如 qpe 包
+    网格化输出）直接使用，不重采样。投影直角坐标（lon/lat 写 units）直接按单位换算，不重采样。
     """
 
     def __init__(
@@ -512,8 +520,15 @@ def steiner_conv_strat(
         单层回波分类网格。
     """
     refl_grid = _check_single_context(refl, valid_val=(-200.0, 200.0, np.nan))
+    orig_grid = refl_grid
+    # 大范围经纬网格先重采样到等距平面网格，结果最后映射回原网格。
+    mapper = maybe_equidistant(refl_grid, dx=dx, dy=dy)
+    if mapper is not None:
+        refl_grid = mapper.resample(refl_grid)
+        dx, dy = mapper.dx, mapper.dy
     x_m, y_m = get_xy_in_meters(refl_grid)
-    dx, dy = _get_dx_dy(refl_grid, dx=dx, dy=dy)
+    # Steiner 内核同时用 dx/dy 划邻域、用 x/y 算距离，两者必须一致。
+    dx, dy = _get_dx_dy(refl_grid, dx=dx, dy=dy, x_m=x_m, y_m=y_m, consistency="raise")
     x = x_m.astype(np.float32)
     y = y_m.astype(np.float32)
     z = np.asarray(refl_grid.level.values, dtype=np.float32)
@@ -548,7 +563,7 @@ def steiner_conv_strat(
         level_index = int(np.argmin(np.abs(z - work_level)))
     template = refl_grid.isel(member=[0], level=[level_index], time=[0], dtime=[0])
 
-    return _build_level_result(
+    result = _build_level_result(
         template,
         eclass.astype(np.int32),
         name="echo_classification",
@@ -563,6 +578,7 @@ def steiner_conv_strat(
             "comment_2": "0 = Undefined, 1 = Stratiform, 2 = Convective",
         },
     )
+    return mapper.restore(result, orig_grid) if mapper is not None else result
 
 
 def feature_detection(
@@ -665,6 +681,12 @@ def feature_detection(
         raise ValueError("max_rad_km must be less than or equal to 5")
 
     grid = _check_single_context(field_data)
+    orig_grid = grid
+    # 大范围经纬网格先重采样到等距平面网格，结果最后映射回原网格。
+    mapper = maybe_equidistant(grid, dx=dx, dy=dy)
+    if mapper is not None:
+        grid = mapper.resample(grid)
+        dx, dy = mapper.dx, mapper.dy
     dx, dy = _get_dx_dy(grid, dx=dx, dy=dy)
 
     if bkg_rad_km * 1000 < 2 * dx or bkg_rad_km * 1000 < 2 * dy:
@@ -727,8 +749,11 @@ def feature_detection(
         )
     }
 
+    def _finish(res):
+        return mapper.restore_any(res, orig_grid) if mapper is not None else res
+
     if not estimate_flag:
-        return results
+        return _finish(results)
 
     # =====================================
     # 高估/低估敏感性试验
@@ -741,6 +766,8 @@ def feature_detection(
         under_field_2d = field_2d - estimate_offset
     else:
         under_grid = _check_single_context(underest_field)
+        if mapper is not None:
+            under_grid = mapper.resample(under_grid)
         under_template = under_grid.isel(member=[0], level=[level_index], time=[0], dtime=[0])
         under_field_2d = np.asarray(under_template.values[0, 0, 0, 0, :, :], dtype=np.float32)
 
@@ -748,6 +775,8 @@ def feature_detection(
         over_field_2d = field_2d + estimate_offset
     else:
         over_grid = _check_single_context(overest_field)
+        if mapper is not None:
+            over_grid = mapper.resample(over_grid)
         over_template = over_grid.isel(member=[0], level=[level_index], time=[0], dtime=[0])
         over_field_2d = np.asarray(over_template.values[0, 0, 0, 0, :, :], dtype=np.float32)
 
@@ -826,7 +855,7 @@ def feature_detection(
         extra_attrs={"comment_1": comment},
     )
 
-    return results
+    return _finish(results)
 
 
 def hydroclass_semisupervised(
@@ -986,20 +1015,14 @@ def hydroclass_semisupervised(
             )
             mass_centers = _mass_centers_table()["C"]
 
-    # =====================================
-    # 六维网格转算法扫描面
-    #
-    # 分类函数按 (nrays, nbins) 形式处理二维扫描数据。
-    # 这里把 meteva_base 的六维网格统一展平，
-    # 待分类结束后再恢复原形状。
-    # =====================================
+    # 取出 (level, lat, lon)。每个仰角层、每个格点单独分类，互不影响。
     fields_dict = {}
     original_shape = template_grid.values.shape
     for var_name in var_names:
-        scan = _flatten_to_scan(input_grids[var_name])
+        volume = _level_lat_lon(input_grids[var_name])
         if var_name == "relH" and temp_ref == "temperature":
-            scan = scan * (1000.0 / lapse_rate)
-        fields_dict[var_name] = scan
+            volume = volume * (1000.0 / lapse_rate)
+        fields_dict[var_name] = volume
 
     # =====================================
     # 标准化与距离分类
@@ -1026,8 +1049,7 @@ def hydroclass_semisupervised(
             fields_dict, mc_std, var_names=var_names, weights=weights, t_vals=t_vals
         )
 
-    # 分类结果先恢复为完整六维网格，
-    # 再统一封装为 meteva_base.grid_data。
+    # (level, lat, lon) 的分类结果按原六维形状还原。
     results = {
         "hydro": _build_full_result(
             template_grid,
@@ -1057,7 +1079,7 @@ def hydroclass_semisupervised(
                 field_name = "proportion_" + hydro_name
                 results[field_name] = _build_full_result(
                     template_grid,
-                    prop_data[:, :, i],
+                    prop_data[:, :, :, i],
                     original_shape,
                     name=field_name,
                     long_name=field_name,
@@ -1113,11 +1135,22 @@ def conv_strat_raut(
     说明
     ----
     水平分辨率由网格坐标自动估算（对齐原版从 Grid.x/y 读取 dx/dy），
-    不对外暴露 dx/dy 参数。
+    不对外暴露 dx/dy 参数。真实经纬网格 dx/dy 偏离 1 超过 5% 时会先重采样为各向同性的等距平面网格（见类说明）。
     """
     refl_grid = _check_single_context(refl, valid_val=(-200.0, 200.0, np.nan))
+    orig_grid = refl_grid
+    # 小波要求 dx≈dy。真实经纬网格若 dx/dy 偏离 1 超过容差，或纬向偏差大到需要重采样，
+    # 则重采样到各向同性的等距平面网格，结果最后映射回原网格。
+    with warnings.catch_warnings():
+        # 仅用于判断是否各向异性；大范围网格的局地近似警告在此无意义（随后会重采样）。
+        warnings.simplefilter("ignore")
+        dx0, dy0 = _get_dx_dy(refl_grid)
+    anisotropic = abs(dx0 / dy0 - 1.0) > _ASPECT_REL_TOL
+    mapper = maybe_equidistant(refl_grid, isotropic=True, force=anisotropic)
+    if mapper is not None:
+        refl_grid = mapper.resample(refl_grid)
     dx, dy = _get_dx_dy(refl_grid)
-    if not np.isclose(dx, dy):
+    if abs(dx / dy - 1.0) > _ASPECT_REL_TOL:
         warn(
             "Grid resolution dx and dy should be comparable for correct results.",
             UserWarning,
@@ -1166,7 +1199,7 @@ def conv_strat_raut(
         conv_core_threshold=conv_core_threshold,
     )
 
-    return _build_level_result(
+    result = _build_level_result(
         template,
         np.ma.asarray(reclass).astype(np.float32).filled(np.nan),
         name="wt_reclass",
@@ -1192,6 +1225,7 @@ def conv_strat_raut(
             },
         },
     )
+    return mapper.restore(result, orig_grid) if mapper is not None else result
 
 
 __all__ = [

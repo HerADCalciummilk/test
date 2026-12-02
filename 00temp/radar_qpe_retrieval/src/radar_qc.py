@@ -62,18 +62,26 @@ _ZPHI_COEFFS = {
     "C": (0.08, 0.64884),
     "X": (0.31916, 0.64884),
 }
+# 比差分衰减 A_dp = c * A^d 的系数 (c, d)，与 Py-ART ``_param_attzphi_table`` 一致
+_ZPHI_DIFF_COEFFS = {
+    "S": (0.15917, 1.0804),
+    "C": (0.3, 1.0804),
+    "X": (0.15917, 1.0804),
+}
 _DEFAULT_MASK_FIELDS = (
     "reflectivity",
     "specific_differential_phase",
     "cross_correlation_ratio",
     "specific_attenuation",
     "corrected_reflectivity",
+    "differential_reflectivity",
+    "specific_differential_attenuation",
+    "corrected_differential_reflectivity",
 )
 
-# 质控后极坐标场名 → (meteva 变量名, 单位)
+# 质控后极坐标场名 → (全称，写入网格 attrs["standard_name"]，单位)
 FIELD_META = {
     "reflectivity": ("reflectivity", "dBZ"),
-    "reflectivity_uncorrected": ("reflectivity_uncorrected", "dBZ"),
     "specific_differential_phase": ("specific_differential_phase", "deg/km"),
     "cross_correlation_ratio": ("cross_correlation_ratio", "1"),
     "differential_reflectivity": ("differential_reflectivity", "dB"),
@@ -81,15 +89,27 @@ FIELD_META = {
     "specific_attenuation": ("specific_attenuation", "dB/km"),
     "corrected_reflectivity": ("corrected_reflectivity", "dBZ"),
     "path_integrated_attenuation": ("path_integrated_attenuation", "dB"),
+    "specific_differential_attenuation": ("specific_differential_attenuation", "dB/km"),
+    "path_integrated_differential_attenuation": ("path_integrated_differential_attenuation", "dB"),
+    "corrected_differential_reflectivity": ("corrected_differential_reflectivity", "dB"),
 }
 
-# QPE 常用输出场（插件默认网格化这些）
-DEFAULT_QPE_GRID_FIELDS = (
-    "reflectivity",
-    "specific_differential_phase",
-    "specific_attenuation",
+# 网格化产品名：``grid_fields`` 的取值，也是 ``levels`` / ``volumes`` 的键。
+# 基础产品沿用基数据产品名（与 ``RadarGridPlugin`` 一致），但取质控后的值；
+# 质控新增的衍生量用简短代号：
+#   REF 反射率（默认已是衰减订正后的值）   ZDR 差分反射率   RHO 互相关系数
+#   KDP 比差分相位                         PHI 差分相位
+#   ATT 比衰减   PIA 路径积分衰减   REF_COR 订正后反射率
+#   ADP 比差分衰减   PIDA 路径积分差分衰减   ZDR_COR 订正后 ZDR
+GRID_PRODUCTS = (
+    "REF", "ZDR", "RHO", "KDP", "PHI",
+    "ATT", "PIA", "REF_COR",
+    "ADP", "PIDA", "ZDR_COR",
 )
 
+# 默认网格化的输出产品（与 QPE 包的输入对齐）。其它产品（如水凝物分类所需的 ZDR、RHO）
+# 由调用方通过 grid_fields 显式指定；未指定的产品不会出现在输出中。
+DEFAULT_QPE_GRID_FIELDS = ("REF", "KDP", "ATT")
 
 @dataclass
 class PolarSweep:
@@ -111,37 +131,47 @@ class PolarSweep:
 
 @dataclass
 class PolarQCResult:
-    """质控 + 网格化结果（可直接喂 ``QPEPlugin``）。
+    """质控 + 网格化结果。
+
+    ``levels`` 与 ``volumes`` 只含 ``grid_fields`` 中列出（且基数据里存在）的产品，
+    键为产品名（``REF``、``KDP``、``ATT`` 等，见 ``GRID_PRODUCTS``），值为 meb 六维网格；
+    未列出的产品不会出现。
 
     Attributes
     ----------
-    refl, kdp, att :
-        指定仰角的 meb 六维单层网格；缺场时为 ``None``。
+    levels :
+        产品名 → 指定仰角（构造插件时的 ``sweep``）的单层网格。可直接给 ``QPEPlugin``，
+        如 ``levels["REF"]`` / ``levels["KDP"]`` / ``levels["ATT"]``。质控剔除的库点已置 NaN。
+    volumes :
+        产品名 → 全仰角体扫网格（``level`` = 各仰角）。
     sweeps :
         质控后的各仰角极坐标扫描（含新增的衰减相关场）。
     excluded :
         各仰角剔除掩膜（True=剔除），与 ``sweeps`` 一一对应。
-    volumes :
-        各场完整体扫六维网格（``level`` = 各仰角）。
     """
 
-    refl: xr.DataArray | None
-    kdp: xr.DataArray | None
-    att: xr.DataArray | None
+    levels: dict
+    volumes: dict
     sweeps: list
     excluded: list
-    volumes: dict
 
 
 class PolarRadarQCPlugin(BasePlugin):
     """极坐标体扫质控 + 质控后要素六维网格化。
 
-    ``process(radar_path, dem=...)`` 返回 ``PolarQCResult``（``refl`` / ``kdp`` /
-    ``att`` 已为指定仰角 meb 六维场，可直接给 ``QPEPlugin``）。
+    ``process(radar_path, dem=...)`` 返回 ``PolarQCResult``：``levels`` 为指定仰角的单层
+    网格、``volumes`` 为全仰角体扫网格（均按产品名索引），``levels["REF"]`` 等可直接
+    给 ``QPEPlugin``。
 
     ``radar_path`` 是雷达基数据文件路径（标准格式，自动识别 gzip/bz2），由插件内部
     解析；调用方无需了解解析器。DEM 在 ``process(..., dem=...)`` 传入（已读入的 meb 高度网格，米；不接受路径）。
     有 ``dem`` 则做波束遮挡（并检查经纬是否覆盖库点）；不传则跳过。
+
+    输出哪些产品由 ``grid_fields`` 决定（产品名见 ``GRID_PRODUCTS``，大小写不敏感；默认
+    ``("REF", "KDP", "ATT")``，与 QPE 对齐）；未列出的产品不会出现在 ``levels`` /
+    ``volumes`` 中。ZDR 差分衰减订正按需计算：``grid_fields`` 含 ``ADP`` / ``PIDA`` /
+    ``ZDR_COR`` 任一项时才做，且不依赖 Z 的衰减订正开关。
+    ``zdr_offset_db`` 为 ZDR 标定偏差，只在订正后的 ZDR 中扣除，原始 ZDR 不变。
     """
 
     def __init__(
@@ -179,6 +209,11 @@ class PolarRadarQCPlugin(BasePlugin):
         pia_field: str = "path_integrated_attenuation",
         corr_refl_field: str = "corrected_reflectivity",
         replace_refl_with_corrected: bool = True,
+        # --- ZDR 差分衰减订正：``grid_fields`` 含 ADP / PIDA / ZDR_COR 任一项时才计算 ---
+        spec_diff_at_field: str = "specific_differential_attenuation",
+        pida_field: str = "path_integrated_differential_attenuation",
+        corr_zdr_field: str = "corrected_differential_reflectivity",
+        zdr_offset_db: float = 0.0,
         # --- 读入范围 / 六维网格化（供 QPE）---
         drange: float | None = None,
         resolution: Sequence[int] = (1000, 1000),
@@ -219,9 +254,19 @@ class PolarRadarQCPlugin(BasePlugin):
         self.drange = None if drange is None else float(drange)
         self.resolution = tuple(int(v) for v in resolution)
         self.sweep = int(sweep)
-        self.grid_fields = (
-            tuple(grid_fields) if grid_fields is not None else DEFAULT_QPE_GRID_FIELDS
-        )
+        self.spec_diff_at_field = str(spec_diff_at_field)
+        self.pida_field = str(pida_field)
+        self.corr_zdr_field = str(corr_zdr_field)
+        self.zdr_offset_db = float(zdr_offset_db)
+        products = DEFAULT_QPE_GRID_FIELDS if grid_fields is None else grid_fields
+        self.grid_fields = tuple(str(p).upper() for p in products)
+        unknown = [p for p in self.grid_fields if p not in GRID_PRODUCTS]
+        if unknown:
+            raise ValueError(
+                f"grid_fields 含未知产品 {unknown}；可选 {list(GRID_PRODUCTS)}"
+            )
+        # 只有调用方要输出差分衰减相关产品时，才做 ZDR 差分衰减订正
+        self.correct_zdr_attenuation = bool({"ADP", "PIDA", "ZDR_COR"} & set(self.grid_fields))
         self.despeckle = bool(despeckle)
         self.despeckle_size = int(despeckle_size)
         self.apply_mask = bool(apply_mask)
@@ -371,17 +416,27 @@ class PolarRadarQCPlugin(BasePlugin):
         return valid & (total < int(size))
 
     @staticmethod
+    def _zphi_band(freq_hz: float | None) -> str:
+        """发射频率 → 频段 ``S`` / ``C`` / ``X``；频率未知按 C 波段。"""
+        if freq_hz is None or not np.isfinite(freq_hz):
+            return "C"
+        if 2e9 <= freq_hz < 4e9:
+            return "S"
+        if 4e9 <= freq_hz < 8e9:
+            return "C"
+        if 8e9 <= freq_hz <= 12e9:
+            return "X"
+        return "S" if freq_hz < 2e9 else "X"
+
+    @staticmethod
     def zphi_coefficients(freq_hz: float | None) -> tuple[float, float]:
         """按发射频率选 Z-PHI 系数 ``(a_coef, beta)``；频率未知按 C 波段。"""
-        if freq_hz is None or not np.isfinite(freq_hz):
-            return _ZPHI_COEFFS["C"]
-        if 2e9 <= freq_hz < 4e9:
-            return _ZPHI_COEFFS["S"]
-        if 4e9 <= freq_hz < 8e9:
-            return _ZPHI_COEFFS["C"]
-        if 8e9 <= freq_hz <= 12e9:
-            return _ZPHI_COEFFS["X"]
-        return _ZPHI_COEFFS["S"] if freq_hz < 2e9 else _ZPHI_COEFFS["X"]
+        return _ZPHI_COEFFS[PolarRadarQCPlugin._zphi_band(freq_hz)]
+
+    @staticmethod
+    def zphi_diff_coefficients(freq_hz: float | None) -> tuple[float, float]:
+        """按发射频率选比差分衰减系数 ``(c, d)``（``A_dp = c * A**d``）；频率未知按 C 波段。"""
+        return _ZPHI_DIFF_COEFFS[PolarRadarQCPlugin._zphi_band(freq_hz)]
 
     @staticmethod
     def _smooth_mean_along_ray(x: np.ndarray, window: int) -> np.ndarray:
@@ -403,7 +458,7 @@ class PolarRadarQCPlugin(BasePlugin):
         return out
 
     @staticmethod
-    def attenuation_zphi(
+    def _zphi_ah_pia(
         refl: np.ndarray,
         phidp: np.ndarray,
         excluded: np.ndarray,
@@ -414,17 +469,11 @@ class PolarRadarQCPlugin(BasePlugin):
         fzl_m: float = 4000.0,
         doc: int = 15,
         smooth_window_len: int = 5,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Z-PHI 法估比衰减 A（dB/km）、路径积分衰减 PIA（dB）并订正 Z。
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Z-PHI 核心：返回未加掩膜的比衰减 ``ah``（dB/km）与路径积分衰减 ``pia``（dB），float64。
 
-        复刻 Py-ART ``calculate_attenuation_zphi(temp_ref="fixed_fzl")``：只在冻结层
-        以下（``gate_alt_m < fzl_m``，且至少去掉径向末尾 ``doc`` 个库）做订正；
-        ``excluded`` 为 True 的库不参与；ΦDP 取非负并沿径向单调不减；径向末端有效库不足
-        6 个的径向不订正（A=PIA=0，订正 Z 等于原 Z）。
-
-        Returns
-        -------
-        spec_at, pia, corr_z : 与 ``refl`` 同形 float32；``excluded`` 处为 NaN。
+        ``attenuation_zphi``（订正 Z）与 ``attenuation_diff_zphi``（订正 ZDR）共用本结果。
+        算法说明见 ``attenuation_zphi``。
         """
         refl = np.asarray(refl, dtype=np.float64)
         phidp = np.asarray(phidp, dtype=np.float64)
@@ -469,11 +518,93 @@ class PolarRadarQCPlugin(BasePlugin):
                 ah[ray, :eg] = ray_lin * self_cons / (integ[0] + self_cons * integ)
             pia[ray, :-1] = cumulative_trapezoid(ah[ray, :]) * dr * 2.0
             pia[ray, -1] = pia[ray, -2]
+        return ah, pia
 
+    @staticmethod
+    def _mask_zphi(
+        refl: np.ndarray, ah: np.ndarray, pia: np.ndarray, excluded: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """``ah`` / ``pia`` → 剔除处为 NaN 的 ``(spec_at, pia, corr_z)``（float32）。"""
         spec_at = np.where(excluded, np.nan, ah).astype(np.float32)
         pia_out = np.where(excluded, np.nan, pia).astype(np.float32)
         corr_z = np.where(excluded, np.nan, pia + refl).astype(np.float32)
         return spec_at, pia_out, corr_z
+
+    @staticmethod
+    def attenuation_zphi(
+        refl: np.ndarray,
+        phidp: np.ndarray,
+        excluded: np.ndarray,
+        range_m: np.ndarray,
+        gate_alt_m: np.ndarray,
+        *,
+        freq_hz: float | None = None,
+        fzl_m: float = 4000.0,
+        doc: int = 15,
+        smooth_window_len: int = 5,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Z-PHI 法估比衰减 A（dB/km）、路径积分衰减 PIA（dB）并订正 Z。
+
+        复刻 Py-ART ``calculate_attenuation_zphi(temp_ref="fixed_fzl")``：只在冻结层
+        以下（``gate_alt_m < fzl_m``，且至少去掉径向末尾 ``doc`` 个库）做订正；
+        ``excluded`` 为 True 的库不参与；ΦDP 取非负并沿径向单调不减；径向末端有效库不足
+        6 个的径向不订正（A=PIA=0，订正 Z 等于原 Z）。
+
+        Returns
+        -------
+        spec_at, pia, corr_z : 与 ``refl`` 同形 float32；``excluded`` 处为 NaN。
+        """
+        refl = np.asarray(refl, dtype=np.float64)
+        excluded = np.asarray(excluded, dtype=bool)
+        ah, pia = PolarRadarQCPlugin._zphi_ah_pia(
+            refl, phidp, excluded, range_m, gate_alt_m,
+            freq_hz=freq_hz, fzl_m=fzl_m, doc=doc, smooth_window_len=smooth_window_len,
+        )
+        return PolarRadarQCPlugin._mask_zphi(refl, ah, pia, excluded)
+
+    @staticmethod
+    def attenuation_diff_zphi(
+        ah: np.ndarray,
+        zdr: np.ndarray,
+        excluded: np.ndarray,
+        range_m: np.ndarray,
+        *,
+        freq_hz: float | None = None,
+        zdr_offset_db: float = 0.0,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """由比衰减 ``ah`` 估比差分衰减与路径积分差分衰减，订正 ZDR。
+
+        复刻 Py-ART ``calculate_attenuation_zphi`` 的 ZDR 部分：
+        ``A_dp = c * ah**d``（系数按频段取，见 ``zphi_diff_coefficients``），沿径向积分
+        ``PIDA = 2 * dr * cumtrapz(A_dp)``，订正 ZDR = ZDR + PIDA。
+        ``zdr_offset_db`` 为 ZDR 的系统标定偏差（测量值 = 真值 + 偏差），订正时先扣除；
+        默认 0 表示不做标定订正。
+
+        Parameters
+        ----------
+        ah :
+            ``_zphi_ah_pia`` 返回的未加掩膜比衰减（dB/km）。
+
+        Returns
+        -------
+        spec_diff_at, pida, corr_zdr : 与 ``zdr`` 同形 float32；``excluded`` 处为 NaN。
+        """
+        ah = np.asarray(ah, dtype=np.float64)
+        zdr = np.asarray(zdr, dtype=np.float64)
+        excluded = np.asarray(excluded, dtype=bool)
+        c, d = PolarRadarQCPlugin.zphi_diff_coefficients(freq_hz)
+        dr = float(range_m[1] - range_m[0]) / 1000.0  # km
+        with np.errstate(invalid="ignore"):
+            adiff = c * np.power(ah, d)
+        pida = np.zeros_like(adiff)
+        pida[:, :-1] = cumulative_trapezoid(adiff, axis=1) * dr * 2.0
+        pida[:, -1] = pida[:, -2]
+        corr_zdr = zdr - float(zdr_offset_db) + pida
+        return (
+            np.where(excluded, np.nan, adiff).astype(np.float32),
+            np.where(excluded, np.nan, pida).astype(np.float32),
+            np.where(excluded, np.nan, corr_zdr).astype(np.float32),
+        )
 
     @staticmethod
     def dem_grid_to_arrays(dem) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -641,9 +772,13 @@ class PolarRadarQCPlugin(BasePlugin):
                 min_range_m=self.blockage_min_range_m,
             )
 
-        # 7) 衰减订正：在门控之后估 A、订正 Z（斑点前，使碎斑清理作用在订正场上）
-        if self.use_attenuation_correction and self.phidp_field in fields:
-            spec_at, pia, cor_z = self.attenuation_zphi(
+        # 7) 衰减订正：在门控之后估 A（Z-PHI），订正 Z；要输出差分衰减相关场时再订正 ZDR
+        #    （斑点前，使碎斑清理作用在订正场上）。两者互相独立，共用同一次 Z-PHI 结果。
+        has_phidp = self.phidp_field in fields
+        do_z = self.use_attenuation_correction and has_phidp
+        do_zdr = self.correct_zdr_attenuation and has_phidp and self.zdr_field in fields
+        if do_z or do_zdr:
+            ah, pia_raw = self._zphi_ah_pia(
                 refl,
                 fields[self.phidp_field],
                 excluded,
@@ -653,13 +788,28 @@ class PolarRadarQCPlugin(BasePlugin):
                 fzl_m=self.attenuation_fzl_m,
                 doc=self.attenuation_doc,
             )
-            fields[self.spec_at_field] = spec_at
-            fields[self.pia_field] = pia
-            fields[self.corr_refl_field] = cor_z
-            if self.replace_refl_with_corrected:
-                # 订正后的 Z 作为后续 QPE 主反射率；原始 Z 备份
-                fields.setdefault("reflectivity_uncorrected", refl.copy())
-                fields[self.refl_field] = cor_z.copy()
+            if do_z:
+                spec_at, pia, cor_z = self._mask_zphi(
+                    np.asarray(refl, dtype=np.float64), ah, pia_raw, excluded
+                )
+                fields[self.spec_at_field] = spec_at
+                fields[self.pia_field] = pia
+                fields[self.corr_refl_field] = cor_z
+                if self.replace_refl_with_corrected:
+                    # 订正后的 Z 作为后续 QPE 主反射率
+                    fields[self.refl_field] = cor_z.copy()
+            if do_zdr:
+                spec_diff, pida, cor_zdr = self.attenuation_diff_zphi(
+                    ah,
+                    fields[self.zdr_field],
+                    excluded,
+                    sweep.range_m,
+                    freq_hz=freq_hz,
+                    zdr_offset_db=self.zdr_offset_db,
+                )
+                fields[self.spec_diff_at_field] = spec_diff
+                fields[self.pida_field] = pida
+                fields[self.corr_zdr_field] = cor_zdr
 
         # 8) 斑点放最后：在前述掩膜基础上清残余碎斑
         if self.despeckle:
@@ -686,14 +836,17 @@ class PolarRadarQCPlugin(BasePlugin):
 
     # -- 网格化：质控后的极坐标扫描 → 六维经纬网格 ---------------------------
 
-    def _sweeps_field_to_volume(self, sweeps, field_name: str, radar_file) -> xr.DataArray:
+    def _sweeps_field_to_volume(
+        self, sweeps, field_name: str, radar_file, product: str
+    ) -> xr.DataArray:
         """质控后极坐标扫描的一个场 → 全仰角 meteva 体扫网格。
 
+        网格变量名为产品名 ``product``，``attrs["standard_name"]`` 为场的全称。
         被质控剔除的库点已写成 NaN，最近邻取到 NaN 则该格为 NaN，不渗入网格。
         """
         if not sweeps or any(field_name not in s.fields for s in sweeps):
             raise KeyError(f"sweeps have no field {field_name!r}")
-        out_name, units = FIELD_META.get(field_name, (field_name, "1"))
+        standard_name, units = FIELD_META.get(field_name, (field_name, "1"))
         layers = [
             {
                 "data": s.fields[field_name],
@@ -705,20 +858,37 @@ class PolarRadarQCPlugin(BasePlugin):
             for s in sweeps
         ]
         return layers_to_meteva_volume(
-            layers, radar_file, out_name=out_name, units=units,
-            resolution=self.resolution,
+            layers, radar_file, out_name=product, units=units,
+            resolution=self.resolution, standard_name=standard_name,
         )
 
+    def _product_field(self, product: str) -> str:
+        """网格化产品名 → 极坐标扫描中的场名（随构造时自定义的场名而变）。"""
+        return {
+            "REF": self.refl_field,
+            "ZDR": self.zdr_field,
+            "RHO": self.rho_field,
+            "KDP": self.kdp_field,
+            "PHI": self.phidp_field,
+            "ATT": self.spec_at_field,
+            "PIA": self.pia_field,
+            "REF_COR": self.corr_refl_field,
+            "ADP": self.spec_diff_at_field,
+            "PIDA": self.pida_field,
+            "ZDR_COR": self.corr_zdr_field,
+        }[product]
+
     def _gridify_sweeps(self, sweeps, radar_file) -> tuple[dict, dict]:
-        """各要素 → ``(levels, volumes)``：指定仰角单层网格与全体扫网格（缺场跳过）。"""
+        """各产品 → ``(levels, volumes)``：指定仰角单层网格与全体扫网格（缺场跳过；键为产品名）。"""
         volumes: dict = {}
         levels: dict = {}
-        for name in self.grid_fields:
+        for product in self.grid_fields:
+            name = self._product_field(product)
             if not sweeps or any(name not in s.fields for s in sweeps):
                 continue
-            vol = self._sweeps_field_to_volume(sweeps, name, radar_file)
-            volumes[name] = vol
-            levels[name] = select_grid_level(vol, self.sweep)
+            vol = self._sweeps_field_to_volume(sweeps, name, radar_file, product)
+            volumes[product] = vol
+            levels[product] = select_grid_level(vol, self.sweep)
         return levels, volumes
 
     # -- 入口 --------------------------------------------------------------
@@ -737,6 +907,13 @@ class PolarRadarQCPlugin(BasePlugin):
         sweeps = self._load_sweeps(radar_file)
         if self.refl_field not in sweeps[0].fields:
             raise KeyError(f"radar has no field {self.refl_field!r}")
+        if self.correct_zdr_attenuation:
+            missing = [n for n in (self.phidp_field, self.zdr_field) if n not in sweeps[0].fields]
+            if missing:
+                raise KeyError(
+                    f"ZDR 差分衰减订正需要 {self.phidp_field!r} 与 {self.zdr_field!r}，"
+                    f"基数据缺少 {missing}"
+                )
 
         dem_arrays = None
         if dem is not None:
@@ -748,10 +925,8 @@ class PolarRadarQCPlugin(BasePlugin):
 
         levels, volumes = self._gridify_sweeps(sweeps, radar_file)
         return PolarQCResult(
-            refl=levels.get(self.refl_field),
-            kdp=levels.get(self.kdp_field),
-            att=levels.get(self.spec_at_field),
+            levels=levels,
+            volumes=volumes,
             sweeps=sweeps,
             excluded=excluded,
-            volumes=volumes,
         )

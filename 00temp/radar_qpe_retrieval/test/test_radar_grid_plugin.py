@@ -23,6 +23,13 @@ def test_grid_plugin_levels_and_volumes():
         assert level.ndim == 6 and int(level.sizes["level"]) == 1
         assert int(result.volumes[name].sizes["level"]) >= 1
     assert np.isfinite(np.asarray(result.levels["REF"].values, dtype=np.float64)).any()
+    # 变量名为产品名，全称写在 standard_name，单位写全
+    ref, kdp = result.volumes["REF"], result.volumes["KDP"]
+    assert (ref.name, ref.attrs["standard_name"], ref.attrs["units"]) == ("REF", "reflectivity", "dBZ")
+    assert (kdp.name, kdp.attrs["standard_name"], kdp.attrs["units"]) == (
+        "KDP", "specific_differential_phase", "deg/km"
+    )
+    assert result.levels["REF"].name == "REF"
 
 
 @needs_data
@@ -32,7 +39,7 @@ def test_grid_plugin_does_not_quality_control():
 
     kw = dict(resolution=(150, 150), drange=80, sweep=0)
     raw = RadarGridPlugin(fields=("REF",), **kw).process(DATA).levels["REF"]
-    qc = PolarRadarQCPlugin(grid_fields=("reflectivity",), **kw).process(DATA).refl
+    qc = PolarRadarQCPlugin(grid_fields=("REF",), **kw).process(DATA).levels["REF"]
     n_raw = int(np.isfinite(np.asarray(raw.values, dtype=np.float64)).sum())
     n_qc = int(np.isfinite(np.asarray(qc.values, dtype=np.float64)).sum())
     assert n_raw > n_qc > 0

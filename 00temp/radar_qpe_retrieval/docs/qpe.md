@@ -294,7 +294,6 @@ flowchart LR
 ```python
 QPEPlugin(
     method,
-    model_id_attr=None,
     z_alpha=0.0376,
     z_beta=0.6112,
     kdp_alpha=None,
@@ -316,7 +315,6 @@ QPEPlugin(
 |参数|类型|说明|
 |---|---|---|
 |`method`|`str`|算法名称。支持 `z`、`zpoly`、`kdp`、`a`、`zkdp`、`za`、`hydro`、`ztor`。|
-|`model_id_attr`|`str` 或 `None`|预留的模式标识属性名，当前 QPE 计算中不直接使用。|
 |`z_alpha`, `z_beta`|`float`|Z-R 关系系数，用于 `z`、`zkdp`、`za` 和 `hydro` 中的液态降水部分。默认值为 `0.0376` 和 `0.6112`。|
 |`kdp_alpha`, `kdp_beta`|`float` 或 `None`|KDP-R 关系系数，用于 `kdp` 和 `zkdp`。|
 |`a_alpha`, `a_beta`|`float` 或 `None`|A-R 关系系数，用于 `a`、`za` 和 `hydro`。|

@@ -21,6 +21,9 @@ texture_along_ray = PolarRadarQCPlugin.texture_along_ray
 despeckle_mask = PolarRadarQCPlugin.despeckle_mask
 zphi_coefficients = PolarRadarQCPlugin.zphi_coefficients
 attenuation_zphi = PolarRadarQCPlugin.attenuation_zphi
+attenuation_diff_zphi = PolarRadarQCPlugin.attenuation_diff_zphi
+zphi_diff_coefficients = PolarRadarQCPlugin.zphi_diff_coefficients
+_zphi_ah_pia = PolarRadarQCPlugin._zphi_ah_pia
 dem_grid_to_arrays = PolarRadarQCPlugin.dem_grid_to_arrays
 compute_beam_blockage_mask = PolarRadarQCPlugin.compute_beam_blockage_mask
 
@@ -114,6 +117,48 @@ def test_attenuation_zphi_excluded_gates_are_nan_and_dont_affect_others():
     assert np.isfinite(cz[:, :250]).all()
 
 
+def test_zphi_diff_coefficients_by_band():
+    # 与 Py-ART ``_param_attzphi_table`` 一致
+    assert zphi_diff_coefficients(2.8e9) == pytest.approx((0.15917, 1.0804))
+    assert zphi_diff_coefficients(5.6e9) == pytest.approx((0.3, 1.0804))
+    assert zphi_diff_coefficients(9.4e9) == pytest.approx((0.15917, 1.0804))
+    assert zphi_diff_coefficients(None) == zphi_diff_coefficients(5.6e9)
+
+
+def test_attenuation_diff_zphi_physical_properties():
+    refl, phidp, range_m, alt = _synthetic_rain()
+    zdr = (0.5 + 0.03 * (refl - 20)).astype(np.float32)
+    excl = np.zeros(refl.shape, dtype=bool)
+    ah, _ = _zphi_ah_pia(refl, phidp, excl, range_m, alt, freq_hz=5.6e9)
+    adp, pida, czdr = attenuation_diff_zphi(ah, zdr, excl, range_m, freq_hz=5.6e9)
+    assert np.all(adp >= 0) and np.all(pida >= 0)
+    # 差分衰减沿径向不减；订正后的 ZDR 不小于原值
+    assert np.all(np.diff(pida, axis=1) >= -1e-6)
+    assert np.all(czdr >= zdr - 1e-4)
+    assert pida.max() > 0.05
+    # 比差分衰减由比衰减按幂律换算：A_dp = c * A^d
+    c, d = zphi_diff_coefficients(5.6e9)
+    assert np.allclose(adp, c * ah ** d, rtol=1e-4, atol=1e-6)
+    # 零 ΦDP → 无差分衰减，订正值等于原 ZDR
+    ah0, _ = _zphi_ah_pia(refl, np.zeros_like(phidp), excl, range_m, alt, freq_hz=5.6e9)
+    _, pida0, czdr0 = attenuation_diff_zphi(ah0, zdr, excl, range_m, freq_hz=5.6e9)
+    assert np.allclose(pida0, 0) and np.allclose(czdr0, zdr)
+    # 标定偏差先于差分衰减扣除
+    _, _, czdr_off = attenuation_diff_zphi(ah, zdr, excl, range_m, freq_hz=5.6e9, zdr_offset_db=0.3)
+    assert np.allclose(czdr_off, czdr - 0.3, atol=1e-5)
+
+
+def test_attenuation_diff_zphi_excluded_gates_are_nan():
+    refl, phidp, range_m, alt = _synthetic_rain()
+    zdr = np.full(refl.shape, 0.5, dtype=np.float32)
+    excl = np.zeros(refl.shape, dtype=bool)
+    excl[:, 250:] = True
+    ah, _ = _zphi_ah_pia(refl, phidp, excl, range_m, alt, freq_hz=5.6e9)
+    adp, pida, czdr = attenuation_diff_zphi(ah, zdr, excl, range_m, freq_hz=5.6e9)
+    for arr in (adp, pida, czdr):
+        assert np.isnan(arr[:, 250:]).all() and np.isfinite(arr[:, :250]).all()
+
+
 # ---------------------------------------------------------------------------
 # 样例体扫
 # ---------------------------------------------------------------------------
@@ -153,11 +198,19 @@ def test_polar_qc_plugin_masks_and_reduces_valid_gates():
         assert np.isnan(s.fields["reflectivity"][ex]).all()
         assert np.isfinite(s.fields["reflectivity"]).sum() <= np.isfinite(raw).sum()
         for name in ("specific_attenuation", "path_integrated_attenuation",
-                     "corrected_reflectivity", "reflectivity_uncorrected"):
+                     "corrected_reflectivity"):
             assert name in s.fields
-        # 订正后的 Z 不小于原始 Z
-        a = s.fields["reflectivity"]
-        b = s.fields["reflectivity_uncorrected"]
+        # 默认订正后的 Z 覆盖 reflectivity
+        np.testing.assert_array_equal(
+            s.fields["reflectivity"], s.fields["corrected_reflectivity"]
+        )
+    # 不覆盖时 reflectivity 保持原值，订正后的 Z 不小于原始 Z
+    kept = PolarRadarQCPlugin(
+        drange=300, grid_fields=(), despeckle_size=10, replace_refl_with_corrected=False
+    ).process(DATA)
+    for s in kept.sweeps:
+        a = s.fields["corrected_reflectivity"]
+        b = s.fields["reflectivity"]
         ok = np.isfinite(a) & np.isfinite(b)
         assert np.all(a[ok] >= b[ok] - 1e-4)
     assert np.isfinite(
@@ -202,11 +255,98 @@ def test_plugin_process_returns_qpe_grids():
         drange=300, despeckle=False, resolution=(500, 500), sweep=0
     ).process(DATA)
     assert isinstance(result, PolarQCResult)
-    for grid in (result.refl, result.kdp, result.att):
-        assert grid is not None and grid.ndim == 6
-    assert np.isfinite(np.asarray(result.refl.values)).any()
-    assert int(result.volumes["reflectivity"].sizes["level"]) == len(result.sweeps)
+    qpe_fields = ("REF", "KDP", "ATT")
+    # 未指定 grid_fields 时，默认只输出 QPE 用的场，单层与体扫的键一致
+    assert set(result.levels) == set(qpe_fields) == set(result.volumes)
+    for name in qpe_fields:
+        grid = result.levels[name]
+        assert grid.ndim == 6 and int(grid.sizes["level"]) == 1
+        assert int(result.volumes[name].sizes["level"]) == len(result.sweeps)
+    assert np.isfinite(np.asarray(result.levels["REF"].values)).any()
+    # 单层网格就是体扫中指定仰角的那一层
+    assert float(result.levels["REF"].level.values[0]) == pytest.approx(
+        result.sweeps[0].elevation_deg, abs=0.05
+    )
 
+
+def test_plugin_grid_fields_selects_extra_outputs():
+    grid_fields = ("REF", "ZDR", "RHO")
+    result = PolarRadarQCPlugin(
+        drange=300, despeckle=False, resolution=(500, 500), sweep=0, grid_fields=grid_fields
+    ).process(DATA)
+    # 只含 grid_fields 中的场；比衰减未列出，不在单层与体扫输出中（但仍在 sweeps 内部计算）
+    assert set(result.levels) == set(grid_fields) == set(result.volumes)
+    assert "ATT" not in result.volumes
+    assert "specific_attenuation" in result.sweeps[0].fields
+    # 变量名为产品名，全称写在 standard_name
+    zdr = result.volumes["ZDR"]
+    assert (zdr.name, zdr.attrs["standard_name"], zdr.attrs["units"]) == (
+        "ZDR", "differential_reflectivity", "dB"
+    )
+    assert result.levels["RHO"].name == "RHO"
+    assert result.levels["RHO"].attrs["standard_name"] == "cross_correlation_ratio"
+    for name in ("ZDR", "RHO"):
+        assert int(result.volumes[name].sizes["level"]) == len(result.sweeps)
+        assert result.volumes[name].attrs["frequency"] == pytest.approx(2.87e9)
+    # ZDR 与反射率共用质控掩膜：反射率为 NaN 的格点，ZDR 也应为 NaN
+    refl_nan = ~np.isfinite(np.asarray(result.levels["REF"].values))
+    assert not np.isfinite(np.asarray(result.levels["ZDR"].values)[refl_nan]).any()
+
+
+@needs_data
+def test_grid_fields_accepts_product_names_case_insensitive_and_rejects_unknown():
+    plugin = PolarRadarQCPlugin(grid_fields=("ref", "Zdr_Cor"))
+    assert plugin.grid_fields == ("REF", "ZDR_COR")
+    assert plugin.correct_zdr_attenuation is True
+    assert PolarRadarQCPlugin().grid_fields == ("REF", "KDP", "ATT")
+    assert PolarRadarQCPlugin().correct_zdr_attenuation is False
+    with pytest.raises(ValueError, match="未知产品"):
+        PolarRadarQCPlugin(grid_fields=("REF", "reflectivity"))
+
+
+@needs_data
+def test_zdr_attenuation_correction_follows_grid_fields():
+    kw = dict(drange=150, despeckle=False, resolution=(200, 200), sweep=0)
+    # 产品名 → 极坐标扫描中的场名
+    zdr_diff = {
+        "ADP": "specific_differential_attenuation",
+        "PIDA": "path_integrated_differential_attenuation",
+        "ZDR_COR": "corrected_differential_reflectivity",
+    }
+    cor = zdr_diff["ZDR_COR"]
+
+    # 默认输出（QPE 用的产品）：不计算 ZDR 差分衰减订正
+    default = PolarRadarQCPlugin(**kw)
+    assert default.correct_zdr_attenuation is False
+    assert all(n not in s.fields for s in default.process(DATA).sweeps for n in zdr_diff.values())
+
+    # grid_fields 含任一差分衰减相关产品即触发；原始 ZDR 不变
+    plain = PolarRadarQCPlugin(grid_fields=("ZDR",), **kw).process(DATA)
+    for product, field_name in zdr_diff.items():
+        plugin = PolarRadarQCPlugin(grid_fields=("ZDR", product), **kw)
+        assert plugin.correct_zdr_attenuation is True
+        result = plugin.process(DATA)
+        assert product in result.volumes and int(result.volumes[product].sizes["level"]) == len(result.sweeps)
+        for s, s0 in zip(result.sweeps, plain.sweeps):
+            assert field_name in s.fields
+            assert np.array_equal(s.fields["differential_reflectivity"], s0.fields["differential_reflectivity"],
+                                  equal_nan=True)
+
+    # 订正后 ZDR 不小于原 ZDR（有效库点），标定偏差被扣除
+    on = PolarRadarQCPlugin(grid_fields=("ZDR_COR",), **kw).process(DATA)
+    off = PolarRadarQCPlugin(grid_fields=("ZDR_COR",), zdr_offset_db=0.2, **kw).process(DATA)
+    for s, s0, so in zip(on.sweeps, plain.sweeps, off.sweeps):
+        ok = np.isfinite(s.fields[cor])
+        assert ok.any()
+        assert np.all(s.fields[cor][ok] >= s0.fields["differential_reflectivity"][ok] - 1e-4)
+        assert np.allclose(so.fields[cor][ok], s.fields[cor][ok] - 0.2, atol=1e-4)
+        # 订正 ZDR 与反射率共用质控掩膜
+        assert not np.isfinite(s.fields[cor][~np.isfinite(s.fields["reflectivity"])]).any()
+
+    # 不要求 Z 的衰减订正时，ZDR 订正独立工作
+    z_off = PolarRadarQCPlugin(grid_fields=("ZDR_COR",), use_attenuation_correction=False, **kw).process(DATA)
+    assert "specific_attenuation" not in z_off.sweeps[0].fields
+    assert cor in z_off.sweeps[0].fields
 
 @needs_radar_and_dem
 def test_beam_blockage_with_dem_excludes_gates():

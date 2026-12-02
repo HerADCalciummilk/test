@@ -90,6 +90,23 @@ def _standardize(data, field_name, mx=None, mn=None):
     return field_std
 
 
+def _volume_shape(fields_dict, var_names):
+    """确认各变量都是 ``(level, lat, lon)``，并返回该形状。"""
+    shape = np.shape(fields_dict[var_names[0]])
+    if len(shape) != 3:
+        raise ValueError(
+            "水凝物分类输入须为 (level, lat, lon)，"
+            f"当前维度为 {shape}"
+        )
+    for var_name in var_names[1:]:
+        if np.shape(fields_dict[var_name]) != shape:
+            raise ValueError(
+                f"变量 {var_name} 的形状 {np.shape(fields_dict[var_name])} "
+                f"与 {var_names[0]} 的形状 {shape} 不一致"
+            )
+    return shape
+
+
 def _assign_to_class(
     fields_dict,
     mass_centers,
@@ -98,12 +115,15 @@ def _assign_to_class(
     t_vals=None,
 ):
     """
-    根据变量与质心距离为每个距离库点分配水凝物类别。
+    按 ``(level, lat, lon)`` 逐格分配水凝物类别。
+
+    每个格点只用自己的变量与质心做距离比较。不同仰角层、不同格点互不影响。
+    同一 ``(level, lat)`` 上的各经度格点公式相同，按这一行一起计算。
 
     Parameters
     ----------
     fields_dict : dict
-        已标准化到 [-1, 1] 的输入变量字典。
+        已标准化到 [-1, 1] 的输入变量字典，每个数组形状为 (level, lat, lon)。
     mass_centers : matrix
         已标准化的类别质心矩阵，形状为 (nclasses, nvariables)。
     var_names : array of str
@@ -116,77 +136,73 @@ def _assign_to_class(
     Returns
     -------
     hydroclass : int array
-        分类结果索引。
+        分类结果，形状为 (level, lat, lon)。
     entropy : float array
-        分类熵。
+        分类熵，形状与 ``hydroclass`` 相同。
     t_dist : float matrix
         当计算熵时返回各类别的变换后距离，
-        可视作各水凝物占比的代理量，形状为 (nrays, nbins, nclasses)。
+        可视作各水凝物占比的代理量，形状为 (level, lat, lon, nclasses)。
 
     """
-    # 逐条扫描线计算到各类质心的距离，
-    # 缺测值不参与距离累加。
-    nrays = fields_dict[var_names[0]].shape[0]
-    nbins = fields_dict[var_names[0]].shape[1]
+    nlevel, nlat, nlon = _volume_shape(fields_dict, var_names)
     nclasses = mass_centers.shape[0]
     nvariables = mass_centers.shape[1]
     dtype = fields_dict[var_names[0]].dtype
 
-    hydroclass = np.ma.empty((nrays, nbins), dtype=np.uint8)
+    hydroclass = np.ma.empty((nlevel, nlat, nlon), dtype=np.uint8)
     entropy = None
     t_dist = None
     if t_vals is not None:
-        entropy = np.ma.empty((nrays, nbins), dtype=dtype)
-        t_dist = np.ma.masked_all((nrays, nbins, nclasses), dtype=dtype)
+        entropy = np.ma.empty((nlevel, nlat, nlon), dtype=dtype)
+        t_dist = np.ma.masked_all((nlevel, nlat, nlon, nclasses), dtype=dtype)
 
-    for ray in range(nrays):
-        data = []
-        for var_name in var_names:
-            data.append(fields_dict[var_name][ray, :])
-        data = np.ma.array(data, dtype=dtype)
-        weights_mat = np.broadcast_to(
-            weights.reshape(nvariables, 1), (nvariables, nbins)
-        )
-        dist = np.ma.zeros((nclasses, nbins), dtype=dtype)
-
-        mask = np.ma.getmaskarray(fields_dict[var_names[0]][ray, :])
-        for i in range(nclasses):
-            centroids_class = mass_centers[i, :]
-            centroids_class = np.broadcast_to(
-                centroids_class.reshape(nvariables, 1), (nvariables, nbins)
+    for ilevel in range(nlevel):
+        for ilat in range(nlat):
+            data = np.ma.array(
+                [fields_dict[var_name][ilevel, ilat, :] for var_name in var_names],
+                dtype=dtype,
             )
-            dist_ray = np.ma.sqrt(
-                np.ma.sum(((centroids_class - data) ** 2.0) * weights_mat, axis=0)
+            weights_mat = np.broadcast_to(
+                weights.reshape(nvariables, 1), (nvariables, nlon)
             )
-            dist_ray[mask] = np.ma.masked
-            dist[i, :] = dist_ray
+            dist = np.ma.zeros((nclasses, nlon), dtype=dtype)
 
-        # argsort 后第一个类别即最近质心对应的水凝物类型。
-        class_vec = dist.argsort(axis=0, fill_value=10e40)
-        hydroclass_ray = (class_vec[0, :] + 1).astype(np.uint8)
-        hydroclass_ray[mask] = 0
-        hydroclass[ray, :] = hydroclass_ray
+            mask = np.ma.getmaskarray(fields_dict[var_names[0]][ilevel, ilat, :])
+            for i in range(nclasses):
+                centroids_class = np.broadcast_to(
+                    mass_centers[i, :].reshape(nvariables, 1), (nvariables, nlon)
+                )
+                dist_lon = np.ma.sqrt(
+                    np.ma.sum(((centroids_class - data) ** 2.0) * weights_mat, axis=0)
+                )
+                dist_lon[mask] = np.ma.masked
+                dist[i, :] = dist_lon
 
-        if t_vals is None:
-            continue
+            # argsort 后第一个类别即最近质心对应的水凝物类型。
+            class_vec = dist.argsort(axis=0, fill_value=10e40)
+            hydro_lon = (class_vec[0, :] + 1).astype(np.uint8)
+            hydro_lon[mask] = 0
+            hydroclass[ilevel, ilat, :] = hydro_lon
 
-        # 若要求熵，则进一步将距离映射为“相对占比”，
-        # 并计算分类熵。
-        t_vals_ray = np.ma.masked_where(mask, t_vals[class_vec[0, :]])
-        t_vals_ray = ma_broadcast_to(t_vals_ray.reshape(1, nbins), (nclasses, nbins))
-        t_dist_ray = np.ma.exp(-t_vals_ray * dist)
+            if t_vals is None:
+                continue
 
-        dist_total = np.ma.sum(t_dist_ray, axis=0)
-        dist_total = ma_broadcast_to(dist_total.reshape(1, nbins), (nclasses, nbins))
-        t_dist_ray /= dist_total
+            # 若要求熵，则进一步将距离映射为“相对占比”，并计算分类熵。
+            t_vals_lon = np.ma.masked_where(mask, t_vals[class_vec[0, :]])
+            t_vals_lon = ma_broadcast_to(t_vals_lon.reshape(1, nlon), (nclasses, nlon))
+            t_dist_lon = np.ma.exp(-t_vals_lon * dist)
 
-        entropy_ray = -np.ma.sum(
-            t_dist_ray * np.ma.log(t_dist_ray) / np.ma.log(nclasses), axis=0
-        )
-        entropy_ray[mask] = np.ma.masked
-        entropy[ray, :] = entropy_ray
+            dist_total = np.ma.sum(t_dist_lon, axis=0)
+            dist_total = ma_broadcast_to(dist_total.reshape(1, nlon), (nclasses, nlon))
+            t_dist_lon /= dist_total
 
-        t_dist[ray, :, :] = np.ma.transpose(t_dist_ray)
+            entropy_lon = -np.ma.sum(
+                t_dist_lon * np.ma.log(t_dist_lon) / np.ma.log(nclasses), axis=0
+            )
+            entropy_lon[mask] = np.ma.masked
+            entropy[ilevel, ilat, :] = entropy_lon
+
+            t_dist[ilevel, ilat, :, :] = np.ma.transpose(t_dist_lon)
 
     if t_vals is not None:
         t_dist *= 100.0
@@ -202,13 +218,13 @@ def _assign_to_class_scan(
     t_vals=None,
 ):
     """
-    根据变量与质心距离为每个距离库点分配水凝物类别。
-    该版本一次性处理整幅扫描数据。
+    按 ``(level, lat, lon)`` 为每个格点分配水凝物类别。
+    与 ``_assign_to_class`` 的判据相同，一次算完整个三维场。
 
     Parameters
     ----------
     fields_dict : dict
-        已标准化到 [-1, 1] 的输入变量字典。
+        已标准化到 [-1, 1] 的输入变量字典，每个数组形状为 (level, lat, lon)。
     mass_centers : matrix
         已标准化的类别质心矩阵。
     var_names : array of str
@@ -221,64 +237,62 @@ def _assign_to_class_scan(
     Returns
     -------
     hydroclass : int array
-        分类结果索引。
+        分类结果，形状为 (level, lat, lon)。
     entropy : float array
-        分类熵。
+        分类熵，形状与 ``hydroclass`` 相同。
     t_dist : float matrix
         当计算熵时返回各类别的变换后距离，
-        可视作各水凝物占比的代理量，形状为 (nrays, nbins, nclasses)。
+        可视作各水凝物占比的代理量，形状为 (level, lat, lon, nclasses)。
 
     """
-    # 向量化版本一次处理整幅扫描数据，
-    # 逻辑与 _assign_to_class 相同，
-    # 只是把逐条扫描线循环改成了整体矩阵运算。
-    nrays = fields_dict[var_names[0]].shape[0]
-    nbins = fields_dict[var_names[0]].shape[1]
+    nlevel, nlat, nlon = _volume_shape(fields_dict, var_names)
     nclasses = mass_centers.shape[0]
     nvariables = mass_centers.shape[1]
     dtype = fields_dict[var_names[0]].dtype
 
-    data = []
-    for var_name in var_names:
-        data.append(fields_dict[var_name])
-    data = np.ma.array(data, dtype=dtype)
+    data = np.ma.array(
+        [fields_dict[var_name] for var_name in var_names],
+        dtype=dtype,
+    )
     weights_mat = np.broadcast_to(
-        weights.reshape(nvariables, 1, 1), (nvariables, nrays, nbins)
+        weights.reshape(nvariables, 1, 1, 1), (nvariables, nlevel, nlat, nlon)
     )
 
     mask = np.ma.getmaskarray(fields_dict[var_names[0]])
-    dist = np.ma.zeros((nrays, nbins, nclasses), dtype=dtype)
+    dist = np.ma.zeros((nlevel, nlat, nlon, nclasses), dtype=dtype)
     t_dist = None
     entropy = None
     for i in range(nclasses):
-        centroids_class = mass_centers[i, :]
         centroids_class = np.broadcast_to(
-            centroids_class.reshape(nvariables, 1, 1), (nvariables, nrays, nbins)
+            mass_centers[i, :].reshape(nvariables, 1, 1, 1),
+            (nvariables, nlevel, nlat, nlon),
         )
         dist_aux = np.ma.sqrt(
             np.ma.sum(((centroids_class - data) ** 2.0) * weights_mat, axis=0)
         )
         dist_aux[mask] = np.ma.masked
-        dist[:, :, i] = dist_aux
+        dist[:, :, :, i] = dist_aux
 
     del data
     del weights_mat
 
     class_vec = dist.argsort(axis=-1, fill_value=10e40)
-    hydroclass = np.ma.asarray(class_vec[:, :, 0] + 1, dtype=np.uint8)
+    hydroclass = np.ma.asarray(class_vec[:, :, :, 0] + 1, dtype=np.uint8)
     hydroclass[mask] = 0
 
     if t_vals is not None:
-        t_vals_aux = np.ma.masked_where(mask, t_vals[class_vec[:, :, 0]])
+        t_vals_aux = np.ma.masked_where(mask, t_vals[class_vec[:, :, :, 0]])
         t_vals_aux = ma_broadcast_to(
-            t_vals_aux.reshape(nrays, nbins, 1), (nrays, nbins, nclasses)
+            t_vals_aux.reshape(nlevel, nlat, nlon, 1),
+            (nlevel, nlat, nlon, nclasses),
         )
         t_dist = np.ma.exp(-t_vals_aux * dist)
         del t_vals_aux
 
         dist_total = np.ma.sum(t_dist, axis=-1)
         dist_total = ma_broadcast_to(
-            dist_total.reshape(nrays, nbins, 1), (nrays, nbins, nclasses)
+            dist_total.reshape(nlevel, nlat, nlon, 1),
+            (nlevel, nlat, nlon, nclasses),
         )
         t_dist /= dist_total
         del dist_total

@@ -49,3 +49,15 @@ def test_process_writes_refl_kdp_att(tmp_path):
     assert result["kdp"] is not None
     assert result["att"] is not None
     assert att_out.is_file()
+
+    # 落盘的变量名为产品名，全称在 standard_name 属性中
+    import xarray as xr
+
+    for path, name, std in (
+        (refl_out, "REF", "reflectivity"),
+        (kdp_out, "KDP", "specific_differential_phase"),
+        (att_out, "ATT", "specific_attenuation"),
+    ):
+        with xr.open_dataset(path) as ds:
+            assert list(ds.data_vars) == [name]
+            assert ds[name].attrs["standard_name"] == std

@@ -27,12 +27,47 @@ def _normalize_optional_grid(
         is_single=False,
         valid_val=(-np.inf, np.inf, np.nan),
     )
+    # 先比尺寸/维序，避免 meb 在 lat/lon 长度不同时内部 allclose 直接抛广播错。
+    size_mismatch = _aux_size_mismatch_detail(velocity_grid, normalized, field_name)
+    if size_mismatch:
+        raise ValueError(
+            f"velocity 与 {field_name} 网格不一致：{size_mismatch}。"
+            "辅助场须与速度场同为极坐标套壳六维，且 "
+            "member/level/time/dtime/lat/lon 完全一致。"
+        )
     # 辅助场虽然不直接参与展开求解，但必须与速度场严格共网格。
     if not meb.checkout_griddata_same_coords(
         [velocity_grid, normalized], is_time_match=True
     ):
-        raise ValueError(f"velocity and {field_name} grid coordinates must be same")
+        raise ValueError(
+            f"velocity 与 {field_name} 网格不一致：尺寸相同，但坐标值或时间未对齐。"
+            "辅助场须与速度场同为极坐标套壳六维，且 "
+            "member/level/time/dtime/lat/lon 完全一致。"
+        )
     return normalized
+
+
+def _aux_size_mismatch_detail(
+    velocity_grid: xr.DataArray,
+    aux_grid: xr.DataArray,
+    field_name: str,
+) -> str | None:
+    """若尺寸或维序不一致，返回可读细节；否则返回 None。"""
+    dims = ("member", "level", "time", "dtime", "lat", "lon")
+    mismatched = []
+    for dim in dims:
+        v_size = int(velocity_grid.sizes.get(dim, -1))
+        a_size = int(aux_grid.sizes.get(dim, -1))
+        if v_size != a_size:
+            mismatched.append(f"{dim}: velocity={v_size}, {field_name}={a_size}")
+    if tuple(velocity_grid.dims) != tuple(aux_grid.dims):
+        mismatched.append(
+            f"dims: velocity={tuple(velocity_grid.dims)}, "
+            f"{field_name}={tuple(aux_grid.dims)}"
+        )
+    if not mismatched:
+        return None
+    return "；".join(mismatched)
 
 
 def _as_ray_gate_excluded(gate_excluded) -> np.ndarray:

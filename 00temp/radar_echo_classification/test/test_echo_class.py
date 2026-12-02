@@ -357,11 +357,14 @@ def test_hydroclass_semisupervised_entropy_matches_internal_logic():
         vectorize=False,
     )
 
-    scan_refl = np.ma.masked_invalid(refl.values.astype(np.float32).reshape(-1, refl.shape[-1]))
-    scan_zdr = np.ma.masked_invalid(zdr.values.astype(np.float32).reshape(-1, zdr.shape[-1]))
-    scan_rhv = np.ma.masked_invalid(rhv.values.astype(np.float32).reshape(-1, rhv.shape[-1]))
-    scan_kdp = np.ma.masked_invalid(kdp.values.astype(np.float32).reshape(-1, kdp.shape[-1]))
-    scan_temp = np.ma.masked_invalid(temp.values.astype(np.float32).reshape(-1, temp.shape[-1]))
+    def _volume(grid):
+        return np.ma.masked_invalid(grid.values[0, :, 0, 0].astype(np.float32))
+
+    scan_refl = _volume(refl)
+    scan_zdr = _volume(zdr)
+    scan_rhv = _volume(rhv)
+    scan_kdp = _volume(kdp)
+    scan_temp = _volume(temp)
 
     mass_centers = _get_mass_centers(5.6e9)
     fields_dict = {

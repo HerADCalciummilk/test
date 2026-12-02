@@ -79,7 +79,6 @@ class QPEPlugin(PostProcessingPlugin):
     def __init__(
         self,
         method: str,
-        model_id_attr: Optional[str] = None,
         z_alpha: float = 0.0376,
         z_beta: float = 0.6112,
         kdp_alpha: Optional[float] = None,
@@ -103,8 +102,6 @@ class QPEPlugin(PostProcessingPlugin):
         ----
         method : str
             QPE 方法名称，可选 z、zpoly、kdp、a、zkdp、za、hydro、ztor。
-        model_id_attr : str or None, optional
-            预留的模式标识属性名，当前 QPE 计算中不直接使用。
         z_alpha, z_beta : float, optional
             Z-R 关系系数。用于 z、zkdp、za、hydro 方法。
         kdp_alpha, kdp_beta : float or None, optional
@@ -125,7 +122,6 @@ class QPEPlugin(PostProcessingPlugin):
             hydro 方法中的混合相修正系数。
         """
         self.method = self._normalize_method(method)
-        self.model_id_attr = model_id_attr
         self.method_kwargs = {}
 
         if self.method == "z":

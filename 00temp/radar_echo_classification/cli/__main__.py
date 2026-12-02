@@ -7,6 +7,7 @@ from .radar_echo_classification_cli import process as primary
 from utils.merge_params import parse_kv_argv
 
 _COMMANDS = {
+    'elevation_to_cappi': 'elevation_to_cappi_cli',
     'steiner_conv_strat': 'radar_echo_classification_cli',
     'radar_echo_classification': 'radar_echo_classification_cli',
     'feature_detection': 'feature_detection_cli',

@@ -21,7 +21,7 @@ from radar_qpe_retrieval.src.utils.polar_grid import layers_to_meteva_volume, se
 from radar_qpe_retrieval.src.utils.standard_data import StandardDataLite
 from radar_qpe_retrieval.utils.base_plugin import BasePlugin
 
-# 标准格式产品名 → (meteva 变量名, 单位)
+# 标准格式产品名 → (全称，写入网格 attrs["standard_name"]，单位)
 STANDARD_PRODUCT_META = {
     "REF": ("reflectivity", "dBZ"),
     "TREF": ("total_reflectivity", "dBZ"),
@@ -91,7 +91,7 @@ class RadarGridPlugin(BasePlugin):
         if not tilts:
             raise KeyError(f"radar has no product {product!r}")
 
-        out_name, units = STANDARD_PRODUCT_META.get(product, (product, "1"))
+        standard_name, units = STANDARD_PRODUCT_META.get(product, (product, "1"))
         layers = []
         for tilt in tilts:
             data = radar_file.get_array(
@@ -115,8 +115,8 @@ class RadarGridPlugin(BasePlugin):
                 }
             )
         return layers_to_meteva_volume(
-            layers, radar_file, out_name=out_name, units=units,
-            resolution=self.resolution,
+            layers, radar_file, out_name=product, units=units,
+            resolution=self.resolution, standard_name=standard_name,
         )
 
     def process(self, radar_path) -> RadarGridResult:

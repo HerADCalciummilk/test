@@ -41,7 +41,8 @@ def _make_refl_grid():
 
 def test_steiner_conv_strat_plugin_returns_grid():
     refl = _make_refl_grid()
-    plugin = SteinerConvStratPlugin(dx=1000.0, dy=1000.0, work_level=3000.0)
+    # 不显式传 dx/dy：由经纬度坐标推算（显式值必须与坐标间距一致，见 test_grid_utils）。
+    plugin = SteinerConvStratPlugin(work_level=3000.0)
 
     result = plugin(refl)
 

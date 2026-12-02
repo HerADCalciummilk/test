@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from typing import Any, Mapping
+from warnings import warn
 
 import cf_units
 import meteva_base as meb
@@ -99,13 +100,46 @@ def _unit_scale_to_meters(unit_value: str | None):
         return None
 
 
+# 局地近似下，纬向尺度（cos(lat)）相对中心纬度的最大偏差超过该值时给出提示。
+_APPROX_COS_TOL = 0.05
+# 显式 dx/dy 与坐标推算间距的最大相对偏差。
+_SPACING_REL_TOL = 0.05
+
+
+def _check_lonlat_range(lat: np.ndarray, lon: np.ndarray) -> None:
+    """lat/lon 取值超出经纬度范围时抛出 ValueError。"""
+    lat_abs_max = float(np.nanmax(np.abs(lat)))
+    lon_abs_max = float(np.nanmax(np.abs(lon)))
+    if lat_abs_max > 90.0 or lon_abs_max > 360.0:
+        raise ValueError(
+            "lat/lon 坐标超出经纬度范围 "
+            f"(|lat|max={lat_abs_max:g}, |lon|max={lon_abs_max:g})，"
+            "不能按经纬度处理。若坐标是投影直角坐标，请给 lon/lat 两个轴写上 "
+            "units='m' 或 'km'；极坐标数据不适用于该算法。"
+        )
+
+
+def _cos_deviation(lat: np.ndarray) -> float:
+    """局地近似中 cos(lat) 在网格边缘相对中心纬度的最大相对偏差。"""
+    cos_mean = float(np.cos(np.deg2rad(float(np.nanmean(lat)))))
+    if cos_mean <= 0.0:
+        return float("inf")
+    cos_edges = np.cos(np.deg2rad(np.array([np.nanmin(lat), np.nanmax(lat)])))
+    return float(np.max(np.abs(cos_edges / cos_mean - 1.0)))
+
+
 def get_xy_in_meters(grid_data: xr.DataArray):
     """
-    获取米制 x/y 坐标：
-    1. lon/lat 维坐标本身已是米或千米时直接换算（投影轴仅改名为 lat/lon）。
-    2. 若存在 ``grid_mapping_attrs``，则尝试读取附属平面坐标 x/y
-       （或 projection_*）。
-    3. 否则回退到局地经纬度近似。
+    获取米制 x/y 坐标，约定如下：
+
+    1. lon/lat 轴的 ``units`` 都能换算为米（如 ``m``、``km``）：
+       视为投影直角坐标放在 lon/lat 轴上，直接换算成米。
+    2. 两个轴只有一个能换算为米：单位不一致，抛出 ``ValueError``。
+    3. 其余情况（``units`` 为度，或没有写 ``units``，经纬网格通常如此）：
+       视为真实经纬网格，使用局地经纬度近似
+       ``x=(lon-lon0)*111195*cos(lat_mean)``、``y=(lat-lat0)*111195``。
+       该近似仅适用于较小范围；若 lat 超出 ±90 或 lon 超出 ±360，
+       说明坐标并非经纬度，抛出 ``ValueError`` 并提示补写 ``units``。
     """
     lon = np.asarray(grid_data.lon.values, dtype=np.float64)
     lat = np.asarray(grid_data.lat.values, dtype=np.float64)
@@ -116,31 +150,72 @@ def get_xy_in_meters(grid_data: xr.DataArray):
     lat_scale = _unit_scale_to_meters(lat_unit)
     if lon_scale is not None and lat_scale is not None:
         return lon * lon_scale, lat * lat_scale
+    if (lon_scale is None) != (lat_scale is None):
+        raise ValueError(
+            "lon/lat 轴单位不一致：只有一个轴的 units 可换算为米 "
+            f"(lon units={lon_unit!r}, lat units={lat_unit!r})。"
+            "投影直角坐标请给两个轴都写上 units='m' 或 'km'。"
+        )
 
-    if grid_data.attrs.get("grid_mapping_attrs"):
-        for x_name, y_name in (
-            ("x", "y"),
-            ("projection_x_coordinate", "projection_y_coordinate"),
-        ):
-            if x_name in grid_data.coords and y_name in grid_data.coords:
-                x_coord = grid_data.coords[x_name]
-                y_coord = grid_data.coords[y_name]
-                x_scale = _unit_scale_to_meters(getattr(x_coord, "attrs", {}).get("units"))
-                y_scale = _unit_scale_to_meters(getattr(y_coord, "attrs", {}).get("units"))
-                if x_scale is not None and y_scale is not None:
-                    x_m = np.asarray(x_coord.values, dtype=np.float64) * x_scale
-                    y_m = np.asarray(y_coord.values, dtype=np.float64) * y_scale
-                    return x_m, y_m
+    _check_lonlat_range(lat, lon)
 
     lat_mean = float(np.nanmean(lat))
-    x = (lon - lon[0]) * EARTH_METRES_PER_DEGREE * np.cos(np.deg2rad(lat_mean))
+    cos_mean = float(np.cos(np.deg2rad(lat_mean)))
+    cos_dev = _cos_deviation(lat)
+    if cos_dev > _APPROX_COS_TOL:
+        warn(
+            f"经纬网格纬度跨度较大，局地近似的纬向距离在边缘相对偏差约 {cos_dev:.1%}，"
+            "结果可能受影响；建议裁剪到较小区域，或显式传入 dx/dy。",
+            UserWarning,
+            stacklevel=2,
+        )
+
+    x = (lon - lon[0]) * EARTH_METRES_PER_DEGREE * cos_mean
     y = (lat - lat[0]) * EARTH_METRES_PER_DEGREE
     return x, y
 
 
-def _get_dx_dy(grid_data: xr.DataArray, dx=None, dy=None):
-    """获取水平分辨率，单位米。"""
-    x_m, y_m = get_xy_in_meters(grid_data)
+def _check_dx_dy_consistency(dx, dy, x_m, y_m, mode: str = "warn"):
+    """检查显式 dx/dy 与坐标推算的间距是否一致。
+
+    mode: ``"raise"`` 不一致时抛 ValueError；``"warn"`` 发出警告；``"ignore"`` 不检查。
+    """
+    if mode == "ignore":
+        return
+    for name, given, coord in (("dx", dx, x_m), ("dy", dy, y_m)):
+        if given is None or coord.size < 2:
+            continue
+        derived = float(np.mean(np.abs(np.diff(coord))))
+        if derived <= 0.0:
+            continue
+        rel = abs(float(given) - derived) / derived
+        if rel > _SPACING_REL_TOL:
+            msg = (
+                f"显式 {name}={float(given):g} m 与坐标推算的间距 {derived:g} m "
+                f"相差 {rel:.1%}。lon/lat 轴若是投影直角坐标，请写上 units='m' 或 'km'；"
+                "否则请检查传入的 dx/dy。"
+            )
+            if mode == "raise":
+                raise ValueError(msg)
+            warn(msg, UserWarning, stacklevel=3)
+
+
+def _get_dx_dy(
+    grid_data: xr.DataArray,
+    dx=None,
+    dy=None,
+    x_m=None,
+    y_m=None,
+    consistency: str = "warn",
+):
+    """获取水平分辨率，单位米。
+
+    ``x_m``/``y_m`` 已算好时可直接传入，避免重复换算。显式给定 dx/dy 时，
+    按 ``consistency`` 检查其与坐标推算间距是否一致。
+    """
+    if x_m is None or y_m is None:
+        x_m, y_m = get_xy_in_meters(grid_data)
+    _check_dx_dy_consistency(dx, dy, x_m, y_m, mode=consistency)
 
     if dx is None:
         if x_m.size < 2:
@@ -227,14 +302,15 @@ def _build_level_result(
     )
 
 
-def _flatten_to_scan(grid_data: xr.DataArray):
-    """将六维网格展平为算法计算使用的二维数组。"""
+def _level_lat_lon(grid_data: xr.DataArray):
+    """取出六维网格中的 ``(level, lat, lon)``。
 
-    # 最后一维保留为“距离/网格点”方向，
-    # 其余维统一压平，便于复用原算法。
-    values = np.ma.masked_invalid(np.asarray(grid_data.values, dtype=np.float32))
-    scan = values.reshape(-1, values.shape[-1])
-    return scan
+    ``member``、``time``、``dtime`` 已由调用方限定为单值。
+    返回值只保留仰角层和经纬格点，供逐格分类使用。
+    """
+    ordered = grid_data.transpose("member", "level", "time", "dtime", "lat", "lon")
+    values = np.ma.masked_invalid(np.asarray(ordered.values, dtype=np.float32))
+    return values[0, :, 0, 0, :, :]
 
 
 def _build_full_result(
@@ -245,7 +321,7 @@ def _build_full_result(
     long_name: str,
     extra_attrs=None,
 ):
-    """将展平计算结果恢复为完整网格。"""
+    """将 ``(level, lat, lon)`` 上的计算结果恢复为完整六维网格。"""
     # 原算法可能返回 masked array，
     # 这里统一转回普通 ndarray + nan，
     # 再恢复为 meteva_base 使用的六维网格形状。

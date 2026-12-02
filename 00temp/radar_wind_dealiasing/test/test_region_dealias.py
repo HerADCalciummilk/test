@@ -427,6 +427,54 @@ def test_dealias_region_based_rejects_non_contiguous_sweep_boundaries():
         dealias_region_based(velocity)
 
 
+def test_dealias_region_based_missing_nyquist_lists_expected_format():
+    """缺少 Nyquist 时应说明缺项与期望格式。"""
+    velocity = _build_polar_volume_grid(
+        np.ones((2, 3), dtype=np.float32),
+        sweep_start_ray_index=[0],
+        sweep_end_ray_index=[1],
+        nyquist_velocity=[5.0],
+    )
+    velocity.attrs.pop("nyquist_velocity", None)
+    velocity.attrs.pop("nyquist_vel", None)
+
+    with pytest.raises(ValueError, match="缺少 nyquist_velocity"):
+        dealias_region_based(velocity)
+
+
+def test_dealias_region_based_partial_sweep_bounds_lists_which_missing():
+    """只给一半 sweep 边界时应指出缺哪一侧。"""
+    velocity = _build_polar_volume_grid(
+        np.ones((2, 3), dtype=np.float32),
+        sweep_start_ray_index=[0],
+        sweep_end_ray_index=[1],
+        nyquist_velocity=[5.0],
+    )
+    del velocity.attrs["sweep_end_ray_index"]
+
+    with pytest.raises(ValueError, match=r"end=缺"):
+        dealias_region_based(velocity)
+
+
+def test_dealias_region_based_aux_shape_mismatch_lists_dim():
+    """辅助场尺寸不一致时应指出不齐的维度。"""
+    velocity = _build_polar_volume_grid(
+        np.ones((2, 3), dtype=np.float32),
+        sweep_start_ray_index=[0],
+        sweep_end_ray_index=[1],
+        nyquist_velocity=[5.0],
+    )
+    refl = _build_polar_volume_grid(
+        np.ones((3, 3), dtype=np.float32),
+        sweep_start_ray_index=[0],
+        sweep_end_ray_index=[2],
+        nyquist_velocity=[5.0],
+    )
+
+    with pytest.raises(ValueError, match=r"lat: velocity=2, refl=3"):
+        dealias_region_based(velocity, gatefilter=None, refl=refl)
+
+
 def test_parse_rays_wrap_around_uses_scan_type_when_none():
     """rays_wrap_around=None 时应优先参考 attrs 中的 scan_type。"""
     velocity = _build_velocity_grid(

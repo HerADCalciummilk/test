@@ -38,9 +38,6 @@ def z9010_inputs():
         RADAR_FILE
     )
     CLI_INPUT_DIR.mkdir(parents=True, exist_ok=True)
-    for key, field in (
-        ("refl_volume", "reflectivity"),
-        ("kdp_volume", "specific_differential_phase"),
-    ):
-        save_meteva_grid_to_netcdf(result.volumes[field], str(paths[key]))
+    for key, product in (("refl_volume", "REF"), ("kdp_volume", "KDP")):
+        save_meteva_grid_to_netcdf(result.volumes[product], str(paths[key]))
     return paths

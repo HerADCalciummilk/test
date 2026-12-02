@@ -62,8 +62,12 @@ def parse_polar_volume_layout(
         ends = np.array([nrays - 1], dtype=np.int32)
     elif starts_value is None or ends_value is None:
         raise ValueError(
-            "sweep_start_ray_index and sweep_end_ray_index "
-            "must be provided together"
+            "缺少成对的 sweep 边界属性：attrs 须同时提供 "
+            "'sweep_start_ray_index' 与 'sweep_end_ray_index' "
+            f"（当前 start={'有' if starts_value is not None else '缺'}, "
+            f"end={'有' if ends_value is not None else '缺'}）。"
+            "期望格式：一维整数序列，starts[0]=0，ends[-1]=nrays-1，"
+            "各层连续且不重叠；单层时可两者都省略。"
         )
     else:
         starts = _parse_integer_vector(
@@ -77,15 +81,28 @@ def parse_polar_volume_layout(
 
     if starts.size == 0 or starts.size != ends.size:
         raise ValueError(
-            "sweep boundary arrays must have the same non-zero length"
+            "sweep 边界数组长度无效或不一致："
+            f"len(sweep_start_ray_index)={starts.size}, "
+            f"len(sweep_end_ray_index)={ends.size}；"
+            "期望两者为相同非零长度的一维整数序列。"
         )
     if starts[0] != 0 or ends[-1] != nrays - 1:
-        raise ValueError("sweep boundaries must cover all rays")
+        raise ValueError(
+            "sweep boundaries must cover all rays："
+            f"期望 starts[0]=0 且 ends[-1]={nrays - 1}（nrays={nrays}），"
+            f"实际 starts[0]={int(starts[0])}, ends[-1]={int(ends[-1])}。"
+        )
     if np.any(starts < 0) or np.any(ends < starts) or np.any(ends >= nrays):
-        raise ValueError("sweep boundaries contain an invalid ray range")
+        raise ValueError(
+            "sweep boundaries contain an invalid ray range："
+            f"须满足 0 <= starts[i] <= ends[i] < nrays（nrays={nrays}）；"
+            f"starts={starts.tolist()}, ends={ends.tolist()}。"
+        )
     if starts.size > 1 and np.any(starts[1:] != ends[:-1] + 1):
         raise ValueError(
-            "sweep ray ranges must be contiguous and non-overlapping"
+            "sweep ray ranges must be contiguous and non-overlapping："
+            "须满足 starts[i+1] == ends[i] + 1；"
+            f"starts={starts.tolist()}, ends={ends.tolist()}。"
         )
 
     nsweeps = int(starts.size)
@@ -99,7 +116,8 @@ def parse_polar_volume_layout(
     )
     if np.any(~np.isfinite(nyquist)) or np.any(nyquist <= 0.0):
         raise ValueError(
-            "nyquist_velocity values must be finite and greater than zero"
+            "nyquist_velocity values must be finite and greater than zero："
+            f"当前值={nyquist.tolist()}。"
         )
 
     fixed_angle = _parse_per_sweep_float(
@@ -126,30 +144,49 @@ def _parse_integer_vector(value, name):
     if raw.ndim == 0:
         raw = raw.reshape(1)
     if raw.ndim != 1:
-        raise ValueError(f"{name} must be a one-dimensional sequence")
+        raise ValueError(
+            f"{name} must be a one-dimensional sequence："
+            f"期望一维整数序列，实际 ndim={raw.ndim}、shape={raw.shape}。"
+        )
     try:
         numeric = raw.astype(np.float64)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must contain integers") from exc
+        raise ValueError(
+            f"{name} must contain integers：期望一维整数序列。"
+        ) from exc
     if np.any(~np.isfinite(numeric)) or np.any(numeric != np.floor(numeric)):
-        raise ValueError(f"{name} must contain integers")
+        raise ValueError(
+            f"{name} must contain integers：期望一维整数序列，"
+            f"实际值含非有限数或非整数。"
+        )
     return numeric.astype(np.int32)
 
 
 def _parse_per_sweep_float(value, size, name, *, required):
     if value is None:
         if required:
-            raise ValueError(f"{name} is required")
+            raise ValueError(
+                f"缺少 {name}：请通过函数/插件参数传入，"
+                f"或在 velocity.attrs 写入 '{name}'"
+                + (" / 'nyquist_vel'" if name == "nyquist_velocity" else "")
+                + "。"
+                f"期望格式：标量，或长度为 sweep 数（当前 nsweeps={size}）"
+                "的一维浮点序列（one value per sweep）。"
+            )
         return None
     try:
         values = np.asarray(value, dtype=np.float32).reshape(-1)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must contain numeric values") from exc
+        raise ValueError(
+            f"{name} must contain numeric values："
+            f"期望标量或一维浮点序列（nsweeps={size}）。"
+        ) from exc
     if values.size == 1:
         return np.full(size, float(values[0]), dtype=np.float32)
     if values.size != size:
         raise ValueError(
-            f"{name} must be a scalar or contain one value per sweep"
+            f"{name} must be a scalar or contain one value per sweep："
+            f"当前长度={values.size}，nsweeps={size}。"
         )
     return values
 

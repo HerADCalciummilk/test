@@ -4,6 +4,7 @@
 # Distributed under the terms of the GPL V3 License.
 """echo_class 核心算法子包。"""
 
+from .cappi import ElevationToCAPPIPlugin
 from .echo_class import (
     ConvStratRautPlugin,
     FeatureDetectionPlugin,
@@ -16,6 +17,7 @@ from .echo_class import (
 )
 
 __all__ = [
+    "ElevationToCAPPIPlugin",
     "SteinerConvStratPlugin",
     "FeatureDetectionPlugin",
     "HydroclassSemisupervisedPlugin",

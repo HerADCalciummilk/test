@@ -44,7 +44,7 @@
 | 插件 | 模块 | 输入 | 输出 |
 | --- | --- | --- | --- |
 | `QPEPlugin` | `src/qpe.py` | meteva 风格网格（REF/KDP 等） | 降水率网格 |
-| `PolarRadarQCPlugin` | `src/radar_qc.py` | 基数据文件路径（可选 DEM） | 质控后 refl / kdp / att 六维网格 |
+| `PolarRadarQCPlugin` | `src/radar_qc.py` | 基数据文件路径（可选 DEM） | 质控后六维网格：`levels`（指定仰角）与 `volumes`（全仰角），按场名索引；默认含 reflectivity / KDP / 比衰减，其它要素由 `grid_fields` 指定 |
 | `RadarGridPlugin` | `src/radar_grid.py` | 基数据文件路径 | 无质控六维经纬网格 |
 
 质控与网格化的说明见 `docs/基数据质控与网格化.md`。命令行：`python -m radar_qpe_retrieval`（QPE）、`cli=qc`（质控）、`cli=grid`（网格化）。

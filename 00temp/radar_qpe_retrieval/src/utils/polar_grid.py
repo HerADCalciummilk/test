@@ -191,11 +191,15 @@ def layers_to_meteva_volume(
     out_name: str,
     units: str,
     resolution: Sequence[int],
+    standard_name: str | None = None,
 ) -> xr.DataArray:
     """逐仰角 ``grid_2d`` 并堆叠成六维体扫（``level`` = 各仰角，度）。
 
     ``layers`` 每项含 ``data`` / ``lon`` / ``lat``（同形 2-D）、``elevation_deg``、
     ``range_max_m``；各层共用同一经纬轴（首层决定）。
+
+    ``out_name`` 为网格变量名（产品名，如 ``REF``）；``standard_name`` 为写入
+    ``attrs["standard_name"]`` 的全称（如 ``reflectivity``），省略时与 ``out_name`` 相同。
     """
     if not layers:
         raise ValueError("layers must not be empty")
@@ -241,6 +245,8 @@ def layers_to_meteva_volume(
 
     volume = _stack_gridded_sweeps(sweep_grids, level_coords)
     volume.name = out_name
+    volume.attrs["units"] = units
+    volume.attrs["standard_name"] = standard_name or out_name
     _apply_site_grid_attrs(volume, radar_file)
     volume.attrs["site_alt_m"] = alt
     return volume

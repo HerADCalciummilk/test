@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""插值和光流分开测。每次只打印一块降水输入，以及原用法、项目用法各一份降水输出。
+"""现用插值与光流的冒烟检查：不启动整段订正。
 
     python test/test_apply_interp_optical_flow.py
 """
@@ -16,18 +16,10 @@ import numpy as np
 import pandas as pd
 import meteva.base as meb
 
-from frequency_matching_rain24.src.cal_optical_flow import Lagrangian as LagOld
-from frequency_matching_rain24.src.cal_optical_flow import OpticalFlow as FlowOld
-from frequency_matching_rain24.src.cal_optical_flow_nowcast import Lagrangian as LagNew
-from frequency_matching_rain24.src.cal_optical_flow_nowcast import OpticalFlow as FlowNew
-from frequency_matching_rain24.src.correct_tp_24h_nowcast import clip_slice_neighborhood
-from interp_sg_plugin import InterpSg
-from frequency_matching_rain24.src.interpolation import bilinear_interp as bilinear_old
-from frequency_matching_rain24.src.interpolation import mesh_val as mesh_old
-from frequency_matching_rain24.src.interpolation_gg_linear import bilinear_interp as bilinear_new
-from frequency_matching_rain24.src.interpolation_gg_linear import mesh_val as mesh_new
-from frequency_matching_rain24.src.interpolation_sg_cressman import GressManInterpolation as cressman_new
+from frequency_matching_rain24.src.cal_optical_flow import Lagrangian, OpticalFlow
+from frequency_matching_rain24.src.interpolation import bilinear_interp, mesh_val
 from frequency_matching_rain24.src.utils.data_proc import creat_M3_grd
+from interp_sg_plugin import InterpSg
 
 
 def _grid(values, slon, slat, res):
@@ -55,58 +47,46 @@ def test_mesh_val():
         dtype=float,
     )
     grd = _grid(values, slon=100, slat=30, res=1.0)
-    old = np.asarray(mesh_old(grd, [100, 103, 30, 33, 1.0]).values).squeeze()
-    new = np.asarray(mesh_new(grd, [100, 103, 30, 33, 1.0]).values).squeeze()
-    print("\n【线性插值，格点到格点】原和项目结果相同")
+    out = np.asarray(mesh_val(grd, [100, 103, 30, 33, 1.0]).values).squeeze()
+    print("\n【线性插值，格点到格点】")
     _show("输入", values)
-    _show("原", old)
-    _show("项目", new)
-    assert old.shape == new.shape
-    assert np.allclose(old, new)
+    _show("输出", out)
+    assert out.shape == values.shape
+    assert np.isfinite(out).all()
 
 
 def test_bilinear_interp():
     values = np.array([[10, 20], [30, 40]], dtype=float)
     grd = _grid(values, slon=100, slat=30, res=1.0)
     sta = pd.DataFrame({"id": [1, 2], "lon": [100.5, 120.0], "lat": [30.5, 50.0], "data0": [0.0, 0.0]})
-    old = bilinear_old(grd, sta, dbUndef=0.0)["data0"].to_numpy()
-    new = bilinear_new(grd, sta, dbUndef=0.0)["data0"].to_numpy()
-    print("\n【线性插值，格点到站点】原和项目都是 25 和 0")
+    out = bilinear_interp(grd, sta, dbUndef=0.0)["data0"].to_numpy()
+    print("\n【线性插值，格点到站点】网格内 25，网格外 0")
     _show("输入", values)
-    _show("原", old)
-    _show("项目", new)
-    assert np.allclose(old, new)
-    assert old[1] == 0.0
+    _show("输出", out)
+    assert np.allclose(out, [25.0, 0.0])
 
 
 def test_cressman():
     values = np.ones((5, 5))
     grd = _grid(values, slon=100, slat=30, res=1.0)
     sta = creat_M3_grd([102.0], [32.0], [10.0])
-    radii = [1.0, 0.8, 0.6, 0.4]
-    extend = [100.0, 104.0, 30.0, 34.0]
-
-    old = np.asarray(
-        mesh_old(
+    out = np.asarray(
+        mesh_val(
             InterpSg(
                 method="cressman",
-                r_list=radii,
+                r_list=[1.0, 0.8, 0.6, 0.4],
                 reprocess=True,
                 rain_limit=0.01,
                 degree_blend=1.0,
             ).process(sta, background=grd),
-            extend + [1.0],
+            [100.0, 104.0, 30.0, 34.0, 1.0],
         ).values
     ).squeeze()
-    sta_clip, grd_clip = clip_slice_neighborhood(sta, grd, extend, max(radii), mesh_new)
-    new = np.asarray(mesh_new(cressman_new(sta_clip, grd_clip, radii, rain_limit=0.01), extend + [1.0]).values).squeeze()
-
-    print("\n【Cressman，站点到格点】原结果中心升高，项目结果整片接近同一个数")
+    print("\n【Cressman，站点到格点】")
     _show("输入", values)
-    _show("原", old)
-    _show("项目", new)
-    assert old.shape == new.shape
-    assert np.isfinite(old).all() and np.isfinite(new).all()
+    _show("输出", out)
+    assert out.shape == values.shape
+    assert np.isfinite(out).all()
 
 
 def test_optical_flow():
@@ -118,26 +98,14 @@ def test_optical_flow():
     after_arr = 40.0 * np.exp(-((xx - 104.5) ** 2 + (yy - 34.0) ** 2) / 4.0)
     before = _grid(values, slon=100, slat=30, res=res)
     after = _grid(after_arr, slon=100, slat=30, res=res)
-    zero = before * 0
-
-    old_flow = [zero.copy(), zero.copy()]
-    FlowOld.get_optical_flow([before], [after], [[5.0, 5.0]], old_flow, rain_limit=25, num_limit=50)
-    old_rain = np.asarray(
-        LagOld.simple_semi_lagrangian_in_angle(old_flow[0], old_flow[1], before, 1.0).values
+    flow = [before * 0, before * 0]
+    OpticalFlow.get_optical_flow([before], [after], [[5.0, 5.0]], flow, rain_limit=25, num_limit=50)
+    rain = np.asarray(
+        Lagrangian.simple_semi_lagrangian_in_angle(flow[0], flow[1], before, 1.0).values
     ).squeeze()
-
-    new_flow = [zero.copy(), zero.copy()]
-    FlowNew.get_optical_flow([before], [after], [[5.0, 5.0]], new_flow, rain_limit=25, num_limit=50)
-    new_rain = np.asarray(
-        LagNew.simple_semi_lagrangian_in_angle(new_flow[0], new_flow[1], before, 1.0).values
-    ).squeeze()
-
     center = (slice(12, 17), slice(12, 17))
-    print("\n【光流】只看降水中心 5 格。原和项目都把雨区往东南移了一点")
+    print("\n【光流】降水中心 5 格")
     _show("输入", values[center])
-    _show("原", old_rain[center])
-    _show("项目", new_rain[center])
-    assert old_rain.shape == new_rain.shape
-    assert np.isfinite(old_rain).all()
-
-
+    _show("外推", rain[center])
+    assert rain.shape == values.shape
+    assert np.isfinite(rain).all()
