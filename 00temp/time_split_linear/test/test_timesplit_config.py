@@ -19,7 +19,7 @@ def test_project_layout() -> None:
     root = Path(__file__).resolve().parent.parent
     for name in ("src", "cli", "resource", "test", "nbs", "docs", "utils"):
         assert (root / name).is_dir(), f"missing directory: {name}"
-    assert (root / "src" / "cal_griddata_TimeSplit_plugin.py").is_file()
+    assert not (root / "src" / "cal_griddata_TimeSplit_plugin.py").is_file()
     assert (root / "src" / "time_split_linear_plugin.py").is_file()
     assert not (root / "src" / "timesplit_hourtomin_plugin.py").is_file()
     assert not (root / "src" / "readdata_fromtime_plugin.py").is_file()
@@ -91,3 +91,18 @@ def test_delta_hour_is_named() -> None:
         delta_hour="3",
     )
     assert got["delta"] == "3"
+
+
+def test_process_raises_when_no_data_read(monkeypatch) -> None:
+    # 读不到文件时抛 ValueError（nimm_cli 会输出到 stderr 并返回退出码 1），不再返回 (None, None)
+    import utils.grid_combine as grid_combine
+
+    monkeypatch.setattr(grid_combine, "read_multi_griddata", lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match="未读到主场数据"):
+        process(
+            module="timesplit",
+            input_fh="0,6,3",
+            output_fh="0,6,1",
+            input_fmt="missing/YYYYMMDDHH.TTT.nc",
+            time="2026072700",
+        )

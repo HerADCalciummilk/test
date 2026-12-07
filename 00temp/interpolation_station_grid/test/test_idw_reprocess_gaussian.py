@@ -1,6 +1,6 @@
 # 原 idw_delta 的等价写法（idw 绝对值 / 偏差路径与高斯权重相互独立，需显式组合）：
 # 命令行（在 00temp 目录执行）：
-#   python -m interpolation_station_grid method=idw idw_gaussian=true reprocess=true background=...
+#   python -m interpolation_station_grid method=idw gaussian=true reprocess=true background=...
 
 if __name__ == "__main__":
     import meteva_base as meb

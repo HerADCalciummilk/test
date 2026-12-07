@@ -1,5 +1,5 @@
 # 命令行（在 00temp 目录执行，省略的参数读 resource/conf.ini）：
-# python -m interpolation_station_grid method=cressman sta=... grid=... cressman_r_list=60,40,20
+# python -m interpolation_station_grid method=cressman sta=... grid=... r_list=60,40,20
 # 有背景初估：再加 background=... reprocess=true
 
 if __name__ == "__main__":

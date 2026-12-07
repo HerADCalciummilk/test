@@ -1,5 +1,5 @@
 # 命令行（在 00temp 目录执行，省略的参数读 resource/conf.ini）：
-# python -m interpolation_station_grid method=gaussian sta=... grid=... gaussian_half_r=20
+# python -m interpolation_station_grid method=gaussian sta=... grid=... half_r=20
 # 有背景：再加 background=...
 
 if __name__ == "__main__":

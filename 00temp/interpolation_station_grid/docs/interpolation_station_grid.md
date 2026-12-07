@@ -309,8 +309,8 @@ python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv gr
 
 | `method` | `InterpSg(method=...)` |
 | --- | --- |
-| `idw` | `method="idw"`；`idw_gaussian` 默认 false，需显式开启高斯权重；`reprocess` 与之独立 |
-| `gaussian` | `method="gaussian"`（`gaussian_half_r`） |
+| `idw` | `method="idw"`；`gaussian` 默认 false，需显式开启高斯权重；`reprocess` 与之独立 |
+| `gaussian` | `method="gaussian"`（`half_r`） |
 | `kriging` | `method="kriging"` |
 | `cressman` | `method="cressman"` |
 
@@ -326,36 +326,43 @@ python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv gr
 python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv grid=resource/target_grid.nc output=resource/out_idw.nc
 python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc
 python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true
-python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true idw_gaussian=true
+python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true gaussian=true
 python -m interpolation_station_grid method=idw sta=sta.m3 grid=grid.m4 output=out.m4
-python -m interpolation_station_grid method=gaussian sta=sta.csv grid=grid.nc gaussian_half_r=20
+python -m interpolation_station_grid method=gaussian sta=sta.csv grid=grid.nc half_r=20
 python -m interpolation_station_grid method=kriging sta=sta.csv background=bg.nc reprocess=true
-python -m interpolation_station_grid method=cressman sta=sta.csv grid=grid.nc cressman_r_list=60,40,20
-python -m interpolation_station_grid method=cressman sta=sta.csv background=bg.nc reprocess=true cressman_r_list=1.0,0.8,0.6,0.4
+python -m interpolation_station_grid method=cressman sta=sta.csv grid=grid.nc r_list=60,40,20
+python -m interpolation_station_grid method=cressman sta=sta.csv background=bg.nc reprocess=true r_list=1.0,0.8,0.6,0.4
 ```
 
-常用参数（键名即 `process` 形参名，与 `conf.ini` 对应）：`reprocess`、`outer_value`（默认留空）、`idw_gaussian`（仅 idw，默认 false）、`idw_effect_r` / `idw_near_num` / `idw_decrease`（IDW）、`gaussian_half_r`（Gaussian）、`kriging_model` / `kriging_near_num` / `kriging_sill` / `kriging_range` / `kriging_nugget`（Kriging）、`cressman_r_list`（默认留空：`reprocess=false` 为 `60,40,20` 千米，`true` 为 `1.0,0.8,0.6,0.4` 度） / `cressman_near_num`（Cressman）、`output`、`config`。
+常用参数（键名即 `process` 形参名，与 `conf.ini` 对应，也与统一入口 `InterpSg` 的形参一一对应，驼峰改蛇形：`effectR`→`effect_r`、`nearNum`→`near_num`、`halfR`→`half_r`；不再按方法加前缀）：
 
-`idw_effect_r`、`gaussian_half_r` 的单位是千米，可写小数（如 `gaussian_half_r=12.5`）。
+- 共有：`reprocess`、`outer_value`（默认留空）、`near_num`（idw / kriging / cressman 共用，留空时按方法取默认：idw `8`、kriging `20`、cressman `100`；gaussian 不用）。
+- idw：`effect_r`（默认 `1000`）、`decrease`（默认 `2`）、`gaussian`（默认 false）。
+- gaussian：`half_r`（默认 `20`）。
+- kriging：`model` / `sill` / `range_` / `nugget`。
+- cressman：`r_list`（默认留空：`reprocess=false` 为 `60,40,20` 千米，`true` 为 `1.0,0.8,0.6,0.4` 度）及下表高级参数。
+- 其它：`output`、`config`。
 
-Cressman 度制路径（`method=cressman` 且 `reprocess=true`）的高级参数，键名为 `cressman_` 加插件形参名，预设值与 `InterpSgCressman` 一致，只在该路径生效，其它情况被忽略：
+与当前 `method` 无关的参数被忽略（取值仍会先校验）。`effect_r`、`half_r` 的单位是千米，可写小数（如 `half_r=12.5`）。
+
+Cressman 度制路径（`method=cressman` 且 `reprocess=true`）的高级参数，键名即插件形参名，预设值与 `InterpSgCressman` 一致，只在该路径生效，其它情况被忽略：
 
 | CLI 键 | 预设 | 含义 |
 |--------|------|------|
-| `cressman_rain_limit` | 留空 | 降水回退阈值，结果 ≤ 阈值的格点回退；留空不回退 |
-| `cressman_num_limit` | `1.0` | 格点影响圈内至少几个站才更新 |
-| `cressman_smooth` / `cressman_power_param` | `0.001` / `2.0` | 度制幂权重 `1/(d+smooth)^power_param` |
-| `cressman_r_km_scale` | `1.35` | 度制半径换千米半径的缩放（仅千米核创新量扫） |
-| `cressman_innov_gain` | `1.0` | 创新量增益（仅千米核创新量扫） |
-| `cressman_residual_passes` | `0` | 追加创新量再扫次数 |
-| `cressman_residual_degree_polish` / `cressman_residual_polish_rounds` | `true` / `1` | 创新量扫之后的度制抛光及其轮数 |
-| `cressman_degree_blend` | `0.85` | 创新量扫结果与纯度制结果的融合权重 `[0,1]`；`1.0` 为纯度制，此时千米核相关参数不起作用 |
-| `cressman_station_anchor_radius` / `cressman_station_anchor_strength` | `0.35` / `0.0` | 站点锚定半径（度）与强度 `[0,1]`，强度 0 即不锚定 |
+| `rain_limit` | 留空 | 降水回退阈值，结果 ≤ 阈值的格点回退；留空不回退 |
+| `num_limit` | `1.0` | 格点影响圈内至少几个站才更新 |
+| `smooth` / `power_param` | `0.001` / `2.0` | 度制幂权重 `1/(d+smooth)^power_param` |
+| `r_km_scale` | `1.35` | 度制半径换千米半径的缩放（仅千米核创新量扫） |
+| `innov_gain` | `1.0` | 创新量增益（仅千米核创新量扫） |
+| `residual_passes` | `0` | 追加创新量再扫次数 |
+| `residual_degree_polish` / `residual_polish_rounds` | `true` / `1` | 创新量扫之后的度制抛光及其轮数 |
+| `degree_blend` | `0.85` | 创新量扫结果与纯度制结果的融合权重 `[0,1]`；`1.0` 为纯度制，此时千米核相关参数不起作用 |
+| `station_anchor_radius` / `station_anchor_strength` | `0.35` / `0.0` | 站点锚定半径（度）与强度 `[0,1]`，强度 0 即不锚定 |
 
-复现 rain24 两种形态：original 用 `cressman_degree_blend=1.0 cressman_rain_limit=0.01`，aligned 用默认 `cressman_degree_blend=0.85`。
+复现 rain24 两种形态：original 用 `degree_blend=1.0 rain_limit=0.01`，aligned 用默认 `degree_blend=0.85`。
 
 ```bash
-python -m interpolation_station_grid method=cressman sta=sta.csv background=bg.nc reprocess=true cressman_r_list=1.0,0.8,0.6,0.4 cressman_degree_blend=1.0 cressman_rain_limit=0.01
+python -m interpolation_station_grid method=cressman sta=sta.csv background=bg.nc reprocess=true r_list=1.0,0.8,0.6,0.4 degree_blend=1.0 rain_limit=0.01
 ```
 
 ---

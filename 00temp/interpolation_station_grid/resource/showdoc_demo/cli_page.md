@@ -3,111 +3,115 @@
 - **插件页**: [interpolation_station_grid](https://www.showdoc.com.cn/2598854776811541/11559060627552458)
 - **调度脚本**: `cli/interpolation_station_grid_cli.py`
 
-本页是 CLI 使用说明；算法参数见插件页。样例为包内阵风站点 + `bg_fcst_idw` 背景（约 0.1°）。本包以单次 `method=...` 调用为主，无批量调度节。
+本页是 CLI 使用说明；算法参数见插件页。样例为包内阵风站点 + `bg_fcst_idw` 背景（约 0.1°）。本包以单次 `method=` 调用为主，无批量调度节。
 
-**参数优先级**（由高到低）：**显式传入**（命令行 `key=value` / `process(key=...)`）**>** **输入配置文件**（`config=` 指定的 ini 非空项）**>** **默认配置** `resource/conf.ini` 非空项 **>** 签名预设。空 ini 项不覆盖上层已给出的值。
+**参数优先级**（由高到低）：**显式传入**（命令行 `key=value` / `process(...)` 关键字）**>** **输入配置**（`config=` 指定的 ini 非空项）**>** **默认配置**（`resource/conf.ini` 非空项）**>** 代码预设默认值。空 ini 项不覆盖上层已给出的值。
 
 **怎么跑**
 
 （发版环境：本包已可导入。）
 
 ```bash
-# 在 00temp 目录执行（包根入口，解析 key=value）
-# key 与 process 形参名相同；无 [] 的为必填，[] 内为可选
-# grid 与 background 至少其一；reprocess=true 时须 background
-python -m interpolation_station_grid method={idw|gaussian|kriging|cressman} sta=PATH [grid=PATH] [background=PATH] \
-  [reprocess=true|false] [idw_gaussian=true|false] [output=PATH] \
-  [idw_effect_r=N] [idw_near_num=N] [idw_decrease=N] \
-  [gaussian_half_r=N] \
-  [kriging_model=spherical|exponential|gaussian] [kriging_near_num=N] \
-  [kriging_sill=N] [kriging_range=N] [kriging_nugget=N] \
-  [cressman_r_list=R1,R2,...] [cressman_near_num=N] \
-  [cressman_rain_limit=X] [cressman_degree_blend=0~1] [cressman_num_limit=N] [cressman_smooth=X] [cressman_power_param=X] \
-  [cressman_r_km_scale=X] [cressman_innov_gain=X] [cressman_residual_passes=N] \
-  [cressman_residual_degree_polish=true|false] [cressman_residual_polish_rounds=N] \
-  [cressman_station_anchor_radius=X] [cressman_station_anchor_strength=X] \
-  [sta_type=csv|m3] [grid_type=nc|m4] [background_type=nc|m4] [output_type=nc|m4] [config=PATH]
+cd 00temp
 
-# 示例
-python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true output=resource/out.nc
+python -m interpolation_station_grid key=value
+
+python -m utils.nimm_cli interpolation_station_grid key=value
 ```
 
-`method` 省略则读 ini，预设 `idw`（仅支持 `idw` / `gaussian` / `kriging` / `cressman`）。`sta` 必填；`grid` / `background` 至少其一。有 `output` 则写格点 nc/m4；否则只 `print` 结果。包内相对路径按包根解析。`process` 返回插值结果格点场 `xarray.DataArray`。
+同包次入口在命令后加 `cli=脚本名`（去掉 `_cli`）。参数名与下面 `process` 签名一致，用 `key=value`。
 
-在本包目录也可用 `python -m cli key=value ...`（无参数时读 `conf.ini` 与签名预设）。
+`method` 省略则读 ini，预设 `idw`。`sta` 必填；`grid` / `background` 至少其一；`reprocess=true` 须 `background`。给出 `output` 则写格点 nc/m4（并打印 `写出 → 路径`），否则只 `print` 结果。包内相对路径按包根解析。Python 对外为 `process`，返回插值后的格点 `DataArray`。
 
 | 子命令 | 脚本 | 说明 |
 | --- | --- | --- |
-| 包根 `python -m interpolation_station_grid` | `cli/interpolation_station_grid_cli.py` | `method=idw` / `gaussian` / `kriging` / `cressman` |
+| 无（`method=`） | `cli/interpolation_station_grid_cli.py` | `idw` / `gaussian` / `kriging` / `cressman`；`python -m cli` |
 
 # interpolation_station_grid_cli
 
-**调用插件**: `InterpSg`（由 `method=` 选择 `idw` / `gaussian` / `kriging` / `cressman`）
+**调用插件**: `InterpSg`（按 `method` 选择 `InterpSgIdw` / `InterpSgGaussian` / `InterpSgKriging` / `InterpSgCressman`）
 
-Python 入口为 `process`（关键字与命令行 `key` 同名）。未传入的可选项为 `None`，按参数优先级回落。
+对外 Python 入口为 `process`（关键字与 key 同名）。参数名与统一入口 `InterpSg` 的形参一一对应（驼峰改蛇形：`effectR`→`effect_r`、`nearNum`→`near_num`、`halfR`→`half_r`），**不按方法加前缀**；多个方法共有的参数只有一个名字（如 `near_num`），其默认值因方法而异，见下表。与当前 `method` 无关的参数被忽略（取值仍会先校验）。
 
-<div style="margin:8px 0;padding:10px 14px;background:#e8f3ff;border-left:4px solid #1677ff;border-radius:4px;overflow-x:auto;"><div style="margin:0;padding:0;background:transparent;border:none;color:#1677ff;font-weight:600;font-size:16px;line-height:1.55;font-family:Consolas,Menlo,Monaco,monospace;white-space:pre;">process(<br>&nbsp;&nbsp;&nbsp;&nbsp;method="idw",<br>&nbsp;&nbsp;&nbsp;&nbsp;reprocess=False,<br>&nbsp;&nbsp;&nbsp;&nbsp;outer&#95;value=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;sta=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;grid=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;background=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;sta&#95;type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;grid&#95;type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;background&#95;type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;output=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;output&#95;type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;idw&#95;effect&#95;r=1000,<br>&nbsp;&nbsp;&nbsp;&nbsp;idw&#95;near&#95;num=8,<br>&nbsp;&nbsp;&nbsp;&nbsp;idw&#95;decrease=2,<br>&nbsp;&nbsp;&nbsp;&nbsp;idw&#95;gaussian=False,<br>&nbsp;&nbsp;&nbsp;&nbsp;gaussian&#95;half&#95;r=20,<br>&nbsp;&nbsp;&nbsp;&nbsp;kriging&#95;model="spherical",<br>&nbsp;&nbsp;&nbsp;&nbsp;kriging&#95;near&#95;num=20,<br>&nbsp;&nbsp;&nbsp;&nbsp;kriging&#95;sill=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;kriging&#95;range=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;kriging&#95;nugget=0.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;r&#95;list=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;near&#95;num=100,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;rain&#95;limit=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;num&#95;limit=1.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;smooth=0.001,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;power&#95;param=2.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;r&#95;km&#95;scale=1.35,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;innov&#95;gain=1.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;residual&#95;passes=0,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;residual&#95;degree&#95;polish=True,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;residual&#95;polish&#95;rounds=1,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;degree&#95;blend=0.85,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;station&#95;anchor&#95;radius=0.35,<br>&nbsp;&nbsp;&nbsp;&nbsp;cressman&#95;station&#95;anchor&#95;strength=0.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;config=None,<br>)</div></div>
+<div style="margin:8px 0;padding:10px 14px;background:#e8f3ff;border-left:4px solid #1677ff;border-radius:4px;overflow-x:auto;"><div style="margin:0;padding:0;background:transparent;border:none;color:#1677ff;font-weight:600;font-size:16px;line-height:1.55;font-family:Consolas,Menlo,Monaco,monospace;white-space:pre;">process(<br>&nbsp;&nbsp;&nbsp;&nbsp;method="idw",<br>&nbsp;&nbsp;&nbsp;&nbsp;reprocess=False,<br>&nbsp;&nbsp;&nbsp;&nbsp;outer_value=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;sta=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;grid=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;background=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;sta_type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;grid_type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;background_type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;output=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;output_type=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;near_num=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;effect_r=1000,<br>&nbsp;&nbsp;&nbsp;&nbsp;decrease=2,<br>&nbsp;&nbsp;&nbsp;&nbsp;gaussian=False,<br>&nbsp;&nbsp;&nbsp;&nbsp;half_r=20,<br>&nbsp;&nbsp;&nbsp;&nbsp;model="spherical",<br>&nbsp;&nbsp;&nbsp;&nbsp;sill=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;range_=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;nugget=0.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;r_list=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;rain_limit=None,<br>&nbsp;&nbsp;&nbsp;&nbsp;num_limit=1.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;smooth=0.001,<br>&nbsp;&nbsp;&nbsp;&nbsp;power_param=2.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;r_km_scale=1.35,<br>&nbsp;&nbsp;&nbsp;&nbsp;innov_gain=1.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;residual_passes=0,<br>&nbsp;&nbsp;&nbsp;&nbsp;residual_degree_polish=True,<br>&nbsp;&nbsp;&nbsp;&nbsp;residual_polish_rounds=1,<br>&nbsp;&nbsp;&nbsp;&nbsp;degree_blend=0.85,<br>&nbsp;&nbsp;&nbsp;&nbsp;station_anchor_radius=0.35,<br>&nbsp;&nbsp;&nbsp;&nbsp;station_anchor_strength=0.0,<br>&nbsp;&nbsp;&nbsp;&nbsp;config=None,<br>)</div></div>
 
 | 参数 | 说明 |
 | --- | --- |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">method</span> | 选择插值算法，仅支持 `idw` / `gaussian` / `kriging` / `cressman`。省略读 ini，预设 `idw` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">method</span> | 选择插值算法：`idw` / `gaussian` / `kriging` / `cressman`。省略读 ini，预设 `idw`。其它取值（含旧写法 `idw_delta`、`total`）报错；`idw_delta` 的等价写法是 `method=idw reprocess=true gaussian=true`，须 `background` |
 | <span style="color:#1677ff;font-weight:600;font-size:16px">sta</span> | 输入**站点场**路径（csv/m3）。读入后交给插件作观测源；必填（或由 ini 提供） |
 | <span style="color:#1677ff;font-weight:600;font-size:16px">grid</span> | 输入格点文件路径（nc/m4）。CLI **只取网格信息**传给插件，场值不参与插值。可与 `background` 二选一以提供网格；两者都缺则报错 |
 | <span style="color:#1677ff;font-weight:600;font-size:16px">background</span> | 输入**背景格点场**路径（nc/m4）。`reprocess=true` 时必需。`false` 时：IDW/Gaussian/Cressman 作远点填充或初场，Kriging 仅在缺 `grid` 时取网格。无 `grid` 时也可单独提供网格 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">reprocess</span> | `false`：绝对值插值（背景可作远点填充）；`true`：偏差再插值。与 `gaussian` 相互独立 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">idw_gaussian</span> | 仅 `idw`：是否乘高斯核，默认 `false`；不随 `reprocess` 自动开启 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">outer_value</span> | 背景对齐越界填充值，默认 `None`（ini 留空） |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">output</span> | 可选输出格点路径；给出则写 nc/m4；省略则仅 `print` |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">idw_effect_r</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">idw_near_num</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">idw_decrease</span> | 仅 `idw`：影响半径（千米）、近邻数、距离衰减指数 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">gaussian_half_r</span> | 仅 `gaussian`：高斯半径（千米） |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">cressman_r_list</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">cressman_near_num</span> | 仅 `cressman`：影响半径列表（逗号分隔；默认留空，由插件按 `reprocess` 选默认：`false` 为 `60,40,20` 千米，`true` 为 `1.0,0.8,0.6,0.4` 度）；近邻数 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">cressman_rain_limit</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">cressman_degree_blend</span> 等 | 仅 `cressman` 且 `reprocess=true`：降水回退阈值（留空不回退）、创新量扫与纯度制结果的融合权重 `[0,1]`（`1.0` 为纯度制）；另有 `cressman_num_limit`、`cressman_smooth`、`cressman_power_param`、`cressman_r_km_scale`、`cressman_innov_gain`、`cressman_residual_passes`、`cressman_residual_degree_polish`、`cressman_residual_polish_rounds`、`cressman_station_anchor_radius`、`cressman_station_anchor_strength`，预设与 `InterpSgCressman` 一致；rain24 original 形态用 `cressman_degree_blend=1.0 cressman_rain_limit=0.01` |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">kriging_model</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">kriging_near_num</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">kriging_sill</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">kriging_range</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">kriging_nugget</span> | 仅 `kriging`：变异函数、近邻数、基台、变程、块金 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">sta_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">grid_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">background_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">output_type</span> | 格式；省略按扩展名 |
-| <span style="color:#1677ff;font-weight:600;font-size:16px">config</span> | 输入配置 ini（优先级高于默认 `conf.ini`，低于显式参数） |
-| <span style="color:#1677ff;font-weight:400;font-size:16px">return</span> | 插值结果格点场 `xarray.DataArray`（若给定 `output` 同时写盘） |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">reprocess</span> | `bool`，默认 `false`，各方法一致。`false`：直接用站点值插值；`true`：先算站点与背景场的偏差再对偏差插值并叠回背景（透传插件，须 `background`）。与 `gaussian` 相互独立 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">outer_value</span> | `float` 或 `None`，默认 `None`（不传），各方法一致。背景对齐越界时的填充值 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">output</span> | 可选输出格点路径；给出则写 nc/m4。省略则仅 `print`。无论是否写盘，`process` 都返回格点场 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">near_num</span> | `int` 或 `None`，默认 `None`。**共有参数**，`idw` / `kriging` / `cressman` 每个格点参与加权的近邻站点数，须 `≥ 1`；`gaussian` 不使用。`None` 时由插件按方法取默认：`idw` = `8`，`kriging` = `20`，`cressman` = `100`。显式给出则三种方法都用该值 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">effect_r</span> | `float`，默认 `1000`。仅 `idw`。`gaussian=false` 时为硬截断半径（超出的格点回退背景；`reprocess=true` 时偏差为 0，即保留背景）；`gaussian=true` 时为高斯衰减尺度。单位千米，须 `> 0`，可写小数，例如 `effect_r=150` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">decrease</span> | `int`，默认 `2`。仅 `idw`，距离衰减指数，须 `≥ 0` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">gaussian</span> | `bool`，默认 `false`。仅 `idw`，权重再乘高斯核，与 `reprocess` 无关，不会随 `reprocess` 自动开启 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">half_r</span> | `float`，默认 `20`。仅 `gaussian`，高斯半径，单位千米，须 `> 0`，可写小数 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">model</span> | `str`，默认 `spherical`。仅 `kriging`，变异函数，`spherical` / `exponential` / `gaussian` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">sill</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">range_</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">nugget</span> | 仅 `kriging`：基台 `sill`（默认留空，用站点方差自动估计，须 `> 0`）、变程 `range_`（千米，默认留空自动估计，须 `> 0`；键名带下划线，避开 Python 内置 `range`，与插件一致）、块金 `nugget`（默认 `0`，须 `≥ 0`） |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">r_list</span> | 仅 `cressman`，影响半径列表，命令行用逗号分隔。默认留空，由插件按 `reprocess` 取默认：`reprocess=false` 为 `60,40,20`（千米），`reprocess=true` 为 `1.0,0.8,0.6,0.4`（度）。Python 里也可传列表 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">rain_limit</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">degree_blend</span> | 仅 `cressman` 且 `reprocess=true`。`rain_limit`：降水回退阈值，结果 ≤ 阈值的格点回退，默认留空（不回退）；`degree_blend`：创新量扫结果与纯度制结果的融合权重，`[0,1]`，默认 `0.85`，`1.0` 为纯度制（此时千米核相关参数不起作用）。rain24 original 形态用 `degree_blend=1.0 rain_limit=0.01` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">num_limit</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">smooth</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">power_param</span> | 仅 `cressman` 且 `reprocess=true`（度制步）。`num_limit`：格点影响圈内至少几个站才更新，默认 `1.0`；`smooth` / `power_param`：幂权重 `1/(d+smooth)^power_param` 的平滑项与幂次，默认 `0.001` / `2.0` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">r_km_scale</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">innov_gain</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">residual_passes</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">residual_degree_polish</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">residual_polish_rounds</span> | 仅 `cressman` 且 `reprocess=true`（千米核创新量扫及其后处理）。默认依次为 `1.35` / `1.0` / `0` / `true` / `1`：度制半径换千米半径的缩放、创新量增益、追加创新量再扫次数、扫后是否做度制抛光、抛光轮数。`degree_blend=1.0` 时不用 |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">station_anchor_radius</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">station_anchor_strength</span> | 仅 `cressman` 且 `reprocess=true`。站点锚定半径（度，默认 `0.35`）与强度（`[0,1]`，默认 `0.0`，即不锚定） |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">sta_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">grid_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">background_type</span> / <span style="color:#1677ff;font-weight:600;font-size:16px">output_type</span> | 格式；省略按扩展名：站点 `.csv` → `csv`，否则 `m3`；格点 / 背景 / 输出 `.nc` → `nc`，否则 `m4` |
+| <span style="color:#1677ff;font-weight:600;font-size:16px">config</span> | 输入配置 ini 路径，优先级高于 `resource/conf.ini`、低于显式传入 |
+| <span style="color:#1677ff;font-weight:400;font-size:16px">return</span> | 插值后的格点 `DataArray`；给出 `output` 时同时写盘。目标超出源网格且无 `background` / `outer_value` 时抛 `RuntimeError` |
 
-说明：`idw` 是否偏差订正由 `reprocess` 控制，是否乘高斯核由 `idw_gaussian` 控制，二者独立。
+说明：`resource/conf.ini` 的键名与上表参数名相同。普通 `idw` 是否偏差订正仅由 `reprocess` 控制，**不会**因有背景自动改成高斯×偏差。
 
 **使用示例**
 
-包内真实样例：站点 `resource/obs_gust_d24.csv`、目标网格 `resource/target_grid.nc`、背景 `resource/bg_fcst_idw.nc`。`process` 直接返回插值结果格点场并写盘；展示输入站点与 **订正前/订正后** 对照（共用 `wind_speed` 色标）。
+包内真实样例：站点 `resource/obs_gust_d24.csv`、目标网格 `resource/target_grid.nc`、背景 `resource/bg_fcst_idw.nc`。`process` 写盘并返回订正场；展示输入站点与 **订正前/订正后** 对照（共用 `wind_speed` 色标）。
 
 ```python
+# --- 数据读取 ---
+# 下列数据路径可换为本机已下载的真实业务数据路径（本页用包内真实样例）
+# 本块指定：sta_path 阵风站点表（csv）、grid_path 目标网格（nc）、bg_path 背景格点场（nc，约 0.1°）、out_path 订正结果输出（nc）；并导入作图依赖
+# CLI 内的相对路径按包根解析，这里先 resolve() 成绝对路径再传入
 from pathlib import Path
 import matplotlib.pyplot as plt
 import meteva_base as meb
 import numpy as np
 from meteva_base.tool.color_tools import get_cmap_and_clevs_by_element_name
-from cli.interpolation_station_grid_cli import process
+from interpolation_station_grid.cli.interpolation_station_grid_cli import process
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-# 在 00temp 目录运行；resolve() 为绝对路径，避免被 CLI 按包根再解析一次
-PKG = Path("interpolation_station_grid/resource").resolve()
+PKG = Path("interpolation_station_grid/resource")
 DEMO = PKG / "showdoc_demo"
-sta_path = str(PKG / "obs_gust_d24.csv")
-grid_path = str(PKG / "target_grid.nc")
-bg_path = str(PKG / "bg_fcst_idw.nc")
-out_path = str(DEMO / "cli_idw_bg_out.nc")
+sta_path = str((PKG / "obs_gust_d24.csv").resolve())  # 阵风站点表（csv）
+grid_path = str((PKG / "target_grid.nc").resolve())  # 目标网格（nc，只取网格信息）
+bg_path = str((PKG / "bg_fcst_idw.nc").resolve())  # 背景格点场（nc）
+out_path = str((DEMO / "cli_idw_bg_out.nc").resolve())  # 订正结果输出（nc）
+```
 
-# 写盘并返回结果格点场：IDW 偏差订正
-grd = process(
+```python
+# --- 算法调度 ---
+# process：method="idw" 配合 reprocess="true"，先算站点与背景场的偏差，再对偏差做 IDW 插值并叠回背景；结果写入 output，同时返回订正后的格点场
+# effect_r（千米，超出则保留背景）/ near_num（近邻站点数）/ decrease（距离衰减指数）为 IDW 参数；不写 near_num 时 idw 默认取 8
+result = process(
     method="idw",
     sta=sta_path,
     grid=grid_path,
     background=bg_path,
     reprocess="true",
     output=out_path,
-    idw_effect_r=150,
-    idw_near_num=8,
-    idw_decrease=2,
+    effect_r=150,
+    near_num=8,
+    decrease=2,
     sta_type="csv",
     grid_type="nc",
     background_type="nc",
     output_type="nc",
 )
+
+# --- 结果展示 ---
+# process 内部已打印一次「写出 → 路径」和订正场；这里读回写盘文件再打印一次作核对（输出见下方，同一场只列一次）
+grd = meb.read_griddata_from_nc(out_path)
 print(grd)
 ```
 
@@ -140,6 +144,8 @@ Attributes:
 ```
 
 ```python
+# --- 结果展示（画图）---
+# 读回背景场与站点表作图：先画输入站点，再把订正前（背景）与订正后（CLI 结果）并排对照，共用 wind_speed 色标
 bg = meb.read_griddata_from_nc(bg_path)
 obs = meb.read_stadata_from_csv(sta_path)
 cmap, clevs = get_cmap_and_clevs_by_element_name("wind_speed")

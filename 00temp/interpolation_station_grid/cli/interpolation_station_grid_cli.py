@@ -6,7 +6,11 @@
 不再读取 ini。
 
 ``method`` 选择 idw、gaussian、kriging、cressman。
-``reprocess`` 与 ``idw_gaussian`` 相互独立。
+``reprocess`` 与 ``gaussian`` 相互独立。
+
+形参名与 ``InterpSg`` 一一对应（驼峰改蛇形：``effectR``→``effect_r``、``nearNum``→``near_num``、
+``halfR``→``half_r``），不再按方法加前缀；多个方法共有的参数（``near_num``、``reprocess``、
+``outer_value``）只有一个名字，各方法专属参数只对相应 ``method`` 生效，其余被忽略。
 
 示例（在 00temp 目录执行）::
 
@@ -60,30 +64,33 @@ def process(
     background_type: str = None,
     output: str = None,
     output_type: str = None,
-    idw_effect_r: float = 1000,
-    idw_near_num: int = 8,
-    idw_decrease: int = 2,
-    idw_gaussian: bool = False,
-    gaussian_half_r: float = 20,
-    kriging_model: str = "spherical",
-    kriging_near_num: int = 20,
-    kriging_sill: float = None,
-    kriging_range: float = None,
-    kriging_nugget: float = 0.0,
-    cressman_r_list: Optional[List[float]] = None,
-    cressman_near_num: int = 100,
-    cressman_rain_limit: Optional[float] = None,
-    cressman_num_limit: float = 1.0,
-    cressman_smooth: float = 0.001,
-    cressman_power_param: float = 2.0,
-    cressman_r_km_scale: float = 1.35,
-    cressman_innov_gain: float = 1.0,
-    cressman_residual_passes: int = 0,
-    cressman_residual_degree_polish: bool = True,
-    cressman_residual_polish_rounds: int = 1,
-    cressman_degree_blend: float = 0.85,
-    cressman_station_anchor_radius: float = 0.35,
-    cressman_station_anchor_strength: float = 0.0,
+    # 共有：idw / kriging / cressman 近邻站点数；None 时用各方法默认（idw 8、kriging 20、cressman 100）
+    near_num: Optional[int] = None,
+    # idw
+    effect_r: float = 1000,
+    decrease: int = 2,
+    gaussian: bool = False,
+    # gaussian
+    half_r: float = 20,
+    # kriging
+    model: str = "spherical",
+    sill: float = None,
+    range_: float = None,
+    nugget: float = 0.0,
+    # cressman
+    r_list: Optional[List[float]] = None,
+    rain_limit: Optional[float] = None,
+    num_limit: float = 1.0,
+    smooth: float = 0.001,
+    power_param: float = 2.0,
+    r_km_scale: float = 1.35,
+    innov_gain: float = 1.0,
+    residual_passes: int = 0,
+    residual_degree_polish: bool = True,
+    residual_polish_rounds: int = 1,
+    degree_blend: float = 0.85,
+    station_anchor_radius: float = 0.35,
+    station_anchor_strength: float = 0.0,
     config=None,
 ):
     """站点 → 格点插值。参数已由装饰器合参，这里只校验并调用 ``InterpSg``。
@@ -91,8 +98,12 @@ def process(
     - ``grid`` 与 ``background`` 至少其一；``grid`` 只取网格信息，场值不参与插值。
     - ``reprocess=true`` 时必须提供 ``background``。
     - ``output`` 给出则写格点 nc/m4，否则只打印结果。
-    - ``cressman_*`` 里除 ``cressman_r_list`` / ``cressman_near_num`` 外，均只在
-      ``method=cressman`` 且 ``reprocess=true`` 时生效；其余情况被忽略。
+    - ``near_num`` 为 ``None`` 时由插件按方法取默认（idw 8、kriging 20、cressman 100）；
+      ``method=gaussian`` 不使用。
+    - 各方法专属参数：idw 用 ``effect_r`` / ``decrease`` / ``gaussian``，gaussian 用 ``half_r``，
+      kriging 用 ``model`` / ``sill`` / ``range_`` / ``nugget``，cressman 用 ``r_list`` 及其余
+      高级参数；与当前 ``method`` 无关的参数被忽略（取值仍会先校验）。
+    - cressman 高级参数里除 ``r_list`` 外，均只在 ``method=cressman`` 且 ``reprocess=true`` 时生效。
     """
     import meteva_base as meb
     from interpolation_station_grid.src.interp_sg_plugin import InterpSg
@@ -116,29 +127,27 @@ def process(
             raise FileNotFoundError(f"{label} 文件不存在: {path}（相对路径按包根解析）")
 
     _check_numbers(
-        idw_effect_r=idw_effect_r,
-        idw_near_num=idw_near_num,
-        idw_decrease=idw_decrease,
-        gaussian_half_r=gaussian_half_r,
-        kriging_near_num=kriging_near_num,
-        kriging_nugget=kriging_nugget,
-        kriging_sill=kriging_sill,
-        kriging_range=kriging_range,
-        cressman_near_num=cressman_near_num,
-        cressman_rain_limit=cressman_rain_limit,
-        cressman_num_limit=cressman_num_limit,
-        cressman_smooth=cressman_smooth,
-        cressman_power_param=cressman_power_param,
-        cressman_r_km_scale=cressman_r_km_scale,
-        cressman_innov_gain=cressman_innov_gain,
-        cressman_residual_passes=cressman_residual_passes,
-        cressman_residual_polish_rounds=cressman_residual_polish_rounds,
-        cressman_degree_blend=cressman_degree_blend,
-        cressman_station_anchor_radius=cressman_station_anchor_radius,
-        cressman_station_anchor_strength=cressman_station_anchor_strength,
+        near_num=near_num,
+        effect_r=effect_r,
+        decrease=decrease,
+        half_r=half_r,
+        nugget=nugget,
+        sill=sill,
+        range_=range_,
+        rain_limit=rain_limit,
+        num_limit=num_limit,
+        smooth=smooth,
+        power_param=power_param,
+        r_km_scale=r_km_scale,
+        innov_gain=innov_gain,
+        residual_passes=residual_passes,
+        residual_polish_rounds=residual_polish_rounds,
+        degree_blend=degree_blend,
+        station_anchor_radius=station_anchor_radius,
+        station_anchor_strength=station_anchor_strength,
     )
-    if kriging_model not in _KRIGING_MODELS:
-        raise ValueError("kriging_model 仅支持 spherical / exponential / gaussian")
+    if model not in _KRIGING_MODELS:
+        raise ValueError("model 仅支持 spherical / exponential / gaussian")
 
     sta_t = _io_type(sta_path, sta_type, default="m3", suffix_map={".csv": "csv"})
     grid_t = _io_type(grid_path, grid_type, default="m4", suffix_map={".nc": "nc"}) if grid_path else None
@@ -153,53 +162,54 @@ def process(
     bg_data = _read_grid(bg_path, meb, bg_t) if bg_path else None
 
     outer_v = None if outer_value is None else float(outer_value)
+    near = None if near_num is None else int(near_num)  # None：插件按方法取默认
     if name == "idw":
         plugin = InterpSg(
             method="idw",
-            effectR=idw_effect_r,
-            nearNum=idw_near_num,
-            decrease=idw_decrease,
-            gaussian=_as_bool(idw_gaussian),
+            effectR=effect_r,
+            nearNum=near,
+            decrease=decrease,
+            gaussian=_as_bool(gaussian),
             outer_value=outer_v,
             reprocess=do_reprocess,
         )
     elif name == "gaussian":
         plugin = InterpSg(
             method="gaussian",
-            halfR=gaussian_half_r,
+            halfR=half_r,
             outer_value=outer_v,
             reprocess=do_reprocess,
         )
     elif name == "kriging":
         plugin = InterpSg(
             method="kriging",
-            model=kriging_model,
-            sill=kriging_sill,
-            range_=kriging_range,
-            nugget=kriging_nugget,
-            nearNum=kriging_near_num,
+            model=model,
+            sill=sill,
+            range_=range_,
+            nugget=nugget,
+            nearNum=near,
             outer_value=outer_v,
             reprocess=do_reprocess,
         )
     else:  # cressman
         plugin = InterpSg(
             method="cressman",
-            r_list=_as_float_list(cressman_r_list) if cressman_r_list is not None else None,
-            nearNum=cressman_near_num,
+            r_list=_as_float_list(r_list) if r_list is not None else None,
+            nearNum=near,
             outer_value=outer_v,
             reprocess=do_reprocess,
-            rain_limit=cressman_rain_limit,
-            num_limit=cressman_num_limit,
-            smooth=cressman_smooth,
-            power_param=cressman_power_param,
-            r_km_scale=cressman_r_km_scale,
-            innov_gain=cressman_innov_gain,
-            residual_passes=cressman_residual_passes,
-            residual_degree_polish=_as_bool(cressman_residual_degree_polish),
-            residual_polish_rounds=cressman_residual_polish_rounds,
-            degree_blend=cressman_degree_blend,
-            station_anchor_radius=cressman_station_anchor_radius,
-            station_anchor_strength=cressman_station_anchor_strength,
+            rain_limit=rain_limit,
+            num_limit=num_limit,
+            smooth=smooth,
+            power_param=power_param,
+            r_km_scale=r_km_scale,
+            innov_gain=innov_gain,
+            residual_passes=residual_passes,
+            residual_degree_polish=_as_bool(residual_degree_polish),
+            residual_polish_rounds=residual_polish_rounds,
+            degree_blend=degree_blend,
+            station_anchor_radius=station_anchor_radius,
+            station_anchor_strength=station_anchor_strength,
         )
 
     result = plugin.process(sta_data, grid_info, background=bg_data)
@@ -230,33 +240,32 @@ def _as_float_list(value) -> List[float]:
 
 
 def _check_numbers(**kw) -> None:
-    if kw["idw_effect_r"] <= 0:
-        raise ValueError("idw_effect_r 必须大于 0")
-    if kw["gaussian_half_r"] <= 0:
-        raise ValueError("gaussian_half_r 必须大于 0")
-    for key in ("idw_near_num", "kriging_near_num", "cressman_near_num"):
-        if int(kw[key]) < 1:
-            raise ValueError("%s 必须大于等于 1" % key)
-    if int(kw["idw_decrease"]) < 0:
-        raise ValueError("idw_decrease 不能为负")
-    if float(kw["kriging_nugget"]) < 0:
-        raise ValueError("kriging_nugget 不能为负")
-    for key in ("kriging_range", "kriging_sill"):
+    if kw["effect_r"] <= 0:
+        raise ValueError("effect_r 必须大于 0")
+    if kw["half_r"] <= 0:
+        raise ValueError("half_r 必须大于 0")
+    if kw["near_num"] is not None and int(kw["near_num"]) < 1:
+        raise ValueError("near_num 必须大于等于 1")
+    if int(kw["decrease"]) < 0:
+        raise ValueError("decrease 不能为负")
+    if float(kw["nugget"]) < 0:
+        raise ValueError("nugget 不能为负")
+    for key in ("range_", "sill"):
         if kw[key] is not None and float(kw[key]) <= 0:
             raise ValueError("%s 必须大于 0" % key)
     # Cressman 度制路径（reprocess=true）高级参数；其它路径不使用，但仍先校验取值
-    if not 0.0 <= float(kw["cressman_degree_blend"]) <= 1.0:
-        raise ValueError("cressman_degree_blend 须在 [0, 1]")
-    for key in ("cressman_power_param", "cressman_r_km_scale", "cressman_station_anchor_radius"):
+    if not 0.0 <= float(kw["degree_blend"]) <= 1.0:
+        raise ValueError("degree_blend 须在 [0, 1]")
+    for key in ("power_param", "r_km_scale", "station_anchor_radius"):
         if float(kw[key]) <= 0:
             raise ValueError("%s 必须大于 0" % key)
     for key in (
-        "cressman_num_limit",
-        "cressman_smooth",
-        "cressman_innov_gain",
-        "cressman_residual_passes",
-        "cressman_residual_polish_rounds",
-        "cressman_station_anchor_strength",
+        "num_limit",
+        "smooth",
+        "innov_gain",
+        "residual_passes",
+        "residual_polish_rounds",
+        "station_anchor_strength",
     ):
         if float(kw[key]) < 0:
             raise ValueError("%s 不能为负" % key)

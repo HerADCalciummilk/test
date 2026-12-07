@@ -140,8 +140,10 @@ def process(
             is_fill0=fill0,
         )
         if grd is None:
-            print(f"未读到{kind}数据")
-            return None, None
+            raise ValueError(
+                f"未读到{kind}数据：模板 {fmt}，起报时间 {read_time:%Y%m%d%H%M}，"
+                "请检查文件是否存在"
+            )
         if kind == "主场":
             fcst = grd
         else:

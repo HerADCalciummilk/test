@@ -160,7 +160,7 @@ def _synthetic_inputs():
 
 _MATCH_CASES = {
     "idw": lambda rp: dict(effectR=300, nearNum=8, decrease=2),
-    "idw_gaussian": lambda rp: dict(effectR=200, nearNum=8, decrease=2, gaussian=True),
+    "idw_gauss_kernel": lambda rp: dict(effectR=200, nearNum=8, decrease=2, gaussian=True),
     "gaussian": lambda rp: dict(halfR=150),
     "kriging": lambda rp: dict(model="spherical", nearNum=12),
     "cressman": lambda rp: dict(),

@@ -7,13 +7,14 @@
 ```bash
 python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv grid=resource/target_grid.nc
 python -m interpolation_station_grid method=idw sta=resource/obs_gust_d24.csv grid=resource/target_grid.nc output=resource/out_idw.nc
-python -m interpolation_station_grid method=cressman sta=resource/obs_gust_d24.csv grid=resource/target_grid.nc cressman_r_list=60,40,20
+python -m interpolation_station_grid method=cressman sta=resource/obs_gust_d24.csv grid=resource/target_grid.nc r_list=60,40,20
 # Cressman 度制路径（须 background）；degree_blend=1.0 + rain_limit=0.01 即 rain24 original 形态
-python -m interpolation_station_grid method=cressman sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true cressman_degree_blend=1.0 cressman_rain_limit=0.01
+python -m interpolation_station_grid method=cressman sta=resource/obs_gust_d24.csv background=resource/bg_fcst_idw.nc reprocess=true degree_blend=1.0 rain_limit=0.01
 ```
 
-- `idw_effect_r`、`gaussian_half_r` 单位为千米，可写小数。
-- `cressman_*` 高级参数（`rain_limit`、`degree_blend`、`num_limit` 等）只在 `method=cressman reprocess=true` 时生效，键名与预设见 `resource/conf.ini`。
+- `effect_r`、`half_r` 单位为千米，可写小数。
+- 参数名与统一入口 `InterpSg` 一致（`effectR`→`effect_r`、`nearNum`→`near_num`、`halfR`→`half_r`），不按方法加前缀；`near_num` 为 idw / kriging / cressman 共用，留空时按方法取默认（8 / 20 / 100）。
+- Cressman 高级参数（`rain_limit`、`degree_blend`、`num_limit` 等）只在 `method=cressman reprocess=true` 时生效，键名与预设见 `resource/conf.ini`。
 
 - 算法实现与 `process` 形参在 `interpolation_station_grid_cli.py`；默认值在 `resource/conf.ini`。
 - `cli/__main__.py` 也支持在本包目录执行 `python -m cli key=value ...`（无参数时读 `conf.ini` 与签名预设）。

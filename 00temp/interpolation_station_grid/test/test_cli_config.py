@@ -48,31 +48,30 @@ def test_defaults_from_ini_and_signature() -> None:
     assert got["method"] == "idw"
     assert got["reprocess"] is False
     assert got["outer_value"] is None
-    assert got["idw_effect_r"] == 1000
-    assert got["idw_near_num"] == 8
-    assert got["idw_gaussian"] is False
-    assert got["kriging_near_num"] == 20
-    assert got["cressman_r_list"] is None
-    assert got["cressman_near_num"] == 100
+    assert got["effect_r"] == 1000
+    # near_num 为各方法共用；留空 → 由插件按方法取默认（idw 8 / kriging 20 / cressman 100）
+    assert got["near_num"] is None
+    assert got["gaussian"] is False
+    assert got["r_list"] is None
     assert got["sta"] is None
 
 
 def test_explicit_string_values_are_cast() -> None:
-    got = _merged({"reprocess": "true", "idw_effect_r": "500", "idw_gaussian": "true"})
+    got = _merged({"reprocess": "true", "effect_r": "500", "gaussian": "true"})
     assert got["reprocess"] is True
-    assert got["idw_effect_r"] == 500
-    assert got["idw_gaussian"] is True
+    assert got["effect_r"] == 500
+    assert got["gaussian"] is True
 
 
 def test_input_config_overrides_default_ini(tmp_path: Path) -> None:
     alt = tmp_path / "alt.ini"
-    alt.write_text("[idw]\nidw_gaussian=true\nidw_near_num=5\n", encoding="utf-8")
+    alt.write_text("[idw]\ngaussian=true\n[shared]\nnear_num=5\n", encoding="utf-8")
     got = _merged(config=str(alt))
-    assert got["idw_gaussian"] is True
-    assert got["idw_near_num"] == 5
+    assert got["gaussian"] is True
+    assert got["near_num"] == 5
     # 显式传入压过输入配置
-    over = _merged({"idw_near_num": "3"}, config=str(alt))
-    assert over["idw_near_num"] == 3
+    over = _merged({"near_num": "3"}, config=str(alt))
+    assert over["near_num"] == 3
 
 
 def test_invalid_methods_rejected() -> None:
@@ -134,39 +133,86 @@ def test_every_process_param_has_ini_key() -> None:
 
 
 def test_radius_params_accept_decimal_strings() -> None:
-    got = _merged({"gaussian_half_r": "12.5", "idw_effect_r": "300.5"})
-    assert got["gaussian_half_r"] == 12.5
-    assert got["idw_effect_r"] == 300.5
+    got = _merged({"half_r": "12.5", "effect_r": "300.5"})
+    assert got["half_r"] == 12.5
+    assert got["effect_r"] == 300.5
 
 
 def test_cressman_advanced_defaults_match_plugin() -> None:
-    """CLI 里 cressman_* 的预设值必须与 InterpSgCressman 构造默认值一致，避免漂移。"""
+    """CLI 里 Cressman 高级参数的预设值必须与 InterpSgCressman 构造默认值一致，避免漂移。"""
     from interpolation_station_grid.src.interp_sg_cressman_plugin import InterpSgCressman
 
     cli_params = inspect.signature(RAW).parameters
     plugin_params = inspect.signature(InterpSgCressman.__init__).parameters
     for name in _CRESSMAN_ADV:
-        assert cli_params["cressman_" + name].default == plugin_params[name].default, name
-    assert cli_params["cressman_near_num"].default == plugin_params["nearNum"].default
+        assert cli_params[name].default == plugin_params[name].default, name
+    # near_num 留空（None）→ 子插件各自默认；统一入口 InterpSg 的 nearNum 同样默认 None
+    assert cli_params["near_num"].default is None
+
+
+def test_cli_params_align_with_interp_sg_facade() -> None:
+    """CLI 形参（除 IO / 合参类）必须是 InterpSg 形参的蛇形写法，且预设一致。"""
+    from interpolation_station_grid.src.interp_sg_plugin import InterpSg
+
+    camel = {"effectR": "effect_r", "nearNum": "near_num", "halfR": "half_r"}
+    facade = {
+        camel.get(n, n): p.default
+        for n, p in inspect.signature(InterpSg.__init__).parameters.items()
+        if n not in ("self", "method")
+    }
+    io_params = {
+        "method", "sta", "grid", "background", "sta_type", "grid_type", "background_type",
+        "output", "output_type", "config",
+    }
+    cli_params = {
+        n: p.default
+        for n, p in inspect.signature(RAW).parameters.items()
+        if n not in io_params
+    }
+    assert set(cli_params) == set(facade), (set(cli_params) ^ set(facade))
+    for name, default in cli_params.items():
+        if name == "gaussian":  # 门面为 None（按 False），CLI 写成 False
+            assert default is False
+            continue
+        assert default == facade[name], name
+
+
+@pytest.mark.parametrize("method, expected_near", [("idw", None), ("kriging", None), ("cressman", None)])
+def test_near_num_none_forwarded_for_method_default(monkeypatch, method, expected_near) -> None:
+    """near_num 留空时三种方法都把 nearNum=None 交给插件，由插件取各自默认。"""
+    import interpolation_station_grid.src.interp_sg_plugin as interp_sg_plugin
+
+    seen = {}
+
+    class _Spy(interp_sg_plugin.InterpSg):
+        def __init__(self, **kw):
+            seen.update(kw)
+
+        def process(self, sta, grid=None, background=None):
+            return "result"
+
+    monkeypatch.setattr(interp_sg_plugin, "InterpSg", _Spy)
+    process(method=method, sta="resource/obs_gust_d24.csv", grid="resource/target_grid.nc")
+    assert seen["nearNum"] is expected_near
 
 
 def test_cressman_advanced_params_are_cast_from_strings() -> None:
     got = _merged(
         {
-            "cressman_degree_blend": "1.0",
-            "cressman_rain_limit": "0.01",
-            "cressman_residual_passes": "2",
-            "cressman_residual_degree_polish": "false",
+            "degree_blend": "1.0",
+            "rain_limit": "0.01",
+            "residual_passes": "2",
+            "residual_degree_polish": "false",
         }
     )
-    assert got["cressman_degree_blend"] == 1.0
-    assert got["cressman_rain_limit"] == 0.01
-    assert got["cressman_residual_passes"] == 2
-    assert got["cressman_residual_degree_polish"] is False
+    assert got["degree_blend"] == 1.0
+    assert got["rain_limit"] == 0.01
+    assert got["residual_passes"] == 2
+    assert got["residual_degree_polish"] is False
 
 
 def test_cressman_advanced_params_forwarded_to_interp_sg(monkeypatch) -> None:
-    """CLI 把全部 cressman_* 原样转给 InterpSg（不真正插值，只截获构造参数）。"""
+    """CLI 把全部 Cressman 参数原样转给 InterpSg（不真正插值，只截获构造参数）。"""
     import interpolation_station_grid.src.interp_sg_plugin as interp_sg_plugin
 
     seen = {}
@@ -184,20 +230,20 @@ def test_cressman_advanced_params_forwarded_to_interp_sg(monkeypatch) -> None:
         sta="resource/obs_gust_d24.csv",
         background="resource/bg_fcst_idw.nc",
         reprocess=True,
-        cressman_r_list="1.0,0.8,0.6,0.4",
-        cressman_near_num=50,
-        cressman_rain_limit=0.01,
-        cressman_num_limit=2.0,
-        cressman_smooth=0.002,
-        cressman_power_param=1.5,
-        cressman_r_km_scale=1.2,
-        cressman_innov_gain=0.9,
-        cressman_residual_passes=1,
-        cressman_residual_degree_polish=False,
-        cressman_residual_polish_rounds=2,
-        cressman_degree_blend=1.0,
-        cressman_station_anchor_radius=0.5,
-        cressman_station_anchor_strength=0.3,
+        r_list="1.0,0.8,0.6,0.4",
+        near_num=50,
+        rain_limit=0.01,
+        num_limit=2.0,
+        smooth=0.002,
+        power_param=1.5,
+        r_km_scale=1.2,
+        innov_gain=0.9,
+        residual_passes=1,
+        residual_degree_polish=False,
+        residual_polish_rounds=2,
+        degree_blend=1.0,
+        station_anchor_radius=0.5,
+        station_anchor_strength=0.3,
     )
     assert seen["method"] == "cressman"
     assert seen["reprocess"] is True
@@ -238,7 +284,7 @@ def test_decimal_radius_forwarded_without_truncation(monkeypatch) -> None:
         method="gaussian",
         sta="resource/obs_gust_d24.csv",
         grid="resource/target_grid.nc",
-        gaussian_half_r=12.5,
+        half_r=12.5,
     )
     assert seen["halfR"] == 12.5
 
@@ -246,13 +292,13 @@ def test_decimal_radius_forwarded_without_truncation(monkeypatch) -> None:
 @pytest.mark.parametrize(
     "key, value, match",
     [
-        ("cressman_degree_blend", 1.5, "cressman_degree_blend"),
-        ("cressman_degree_blend", -0.1, "cressman_degree_blend"),
-        ("cressman_power_param", 0.0, "cressman_power_param"),
-        ("cressman_r_km_scale", 0.0, "cressman_r_km_scale"),
-        ("cressman_station_anchor_radius", 0.0, "cressman_station_anchor_radius"),
-        ("cressman_smooth", -1.0, "cressman_smooth"),
-        ("cressman_residual_passes", -1, "cressman_residual_passes"),
+        ("degree_blend", 1.5, "degree_blend"),
+        ("degree_blend", -0.1, "degree_blend"),
+        ("power_param", 0.0, "power_param"),
+        ("r_km_scale", 0.0, "r_km_scale"),
+        ("station_anchor_radius", 0.0, "station_anchor_radius"),
+        ("smooth", -1.0, "smooth"),
+        ("residual_passes", -1, "residual_passes"),
     ],
 )
 def test_cressman_advanced_values_validated(key, value, match) -> None:
