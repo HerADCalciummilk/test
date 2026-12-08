@@ -112,6 +112,22 @@ class TimeSplitLinearPlugin(PostProcessingPlugin):
                 f"当前 {n_points} 个；请增加输入点数或换用其他 interp_method"
             )
 
+    def _check_delta_result(self, grd) -> None:
+        """差分后一帧都没有，说明 delta 在输出网格上找不到配对（t 与 t-delta 须同时存在），抛 ``ValueError``。
+
+        ``meb.change`` 对找不到配对的时刻会静默丢弃，不报错，所以需要显式检查。
+        """
+        axis = "time" if self.index == "time" else "dtime"
+        if grd[axis].size > 0:
+            return
+        fh = self.output_fh_list
+        label = "起报时间偏移" if axis == "time" else "时效"
+        raise ValueError(
+            f"delta={self.delta} 差分后结果为空：输出{label}范围 {fh[0]}~{fh[-1]}，"
+            f"步长 {fh[1] - fh[0] if len(fh) > 1 else '未知'}。"
+            "delta 须为输出步长的整数倍，且不超过输出跨度"
+        )
+
     def _ensure_lead0(self, grd):
         """沿 ``dtime`` 插值前保证存在时效 0。
 
@@ -140,7 +156,7 @@ class TimeSplitLinearPlugin(PostProcessingPlugin):
         self,
         fcst: xr.DataArray,
         uv: Optional[xr.DataArray] = None,
-    ) -> Tuple[Optional[xr.DataArray], Optional[xr.DataArray]]:
+    ) -> Tuple[xr.DataArray, xr.DataArray]:
         """对内存中的粗时间场插值，并按需要合成风速、做差分和写文件。
 
         Args:
@@ -152,7 +168,7 @@ class TimeSplitLinearPlugin(PostProcessingPlugin):
                 给出时 ``fcst`` 作 U，插值前只保留风速。默认 ``None``。
 
         Returns:
-            ``(细时间场, 插值前的粗时间场)``。``index`` 非法或插值异常时为 ``(None, None)``。
+            ``(细时间场, 插值前的粗时间场)``，两者均非 ``None``。
 
             - ``index="dtime"`` 且 ``is_Min``：细场 ``dtime`` 为分钟，粗场仍为小时。
             - ``index="dtime"`` 且输入无时效 0：返回的粗场会多一帧全 0 的时效 0。
@@ -160,59 +176,58 @@ class TimeSplitLinearPlugin(PostProcessingPlugin):
             - ``clip_nonnegative`` 为真时，返回的细场已将负值裁成 ``0``。
 
         Raises:
-            ValueError: 输入点数少于 ``interp_method`` 的最低要求。
+            ValueError: ``index`` 不是 ``dtime`` / ``time``；或输入点数少于
+                ``interp_method`` 的最低要求。
+            Exception: 风速合成、插值、差分中的其他错误不捕获，原样向上抛出。
         """
         if self.index not in ("dtime", "time"):
-            print("index must be dtime or time")
-            return None, None
+            raise ValueError(f"index 只支持 dtime 或 time，收到: {self.index!r}")
         self._check_interp_points(fcst)
         fh01_list = self.output_fh_list
         # 传给 meb.change 的间隔：dtime 与坐标同单位；time 轴固定要小时（分钟入参先 /60）。
         change_delta = None
         if self.clip_nonnegative:
             change_delta = float(self.delta)
+            if change_delta <= 0:
+                raise ValueError(f"delta 必须为正数，收到: {self.delta}")
             if self.index == "time" and self.is_Min:
                 change_delta = change_delta / 60.0
-        try:
-            grd_all = fcst
-            print(grd_all)
-            # 主场为 U，uv 为 V；只保留风速，风向不参与后续插值。
-            if uv is not None:
-                print(uv)
-                grd_all, _ = meb.u_v_to_speed_angle(grd_all, uv)
-            if self.index == "time":
-                # 沿起报时间插值：不改 dtime；目标时刻 = 最早起报 + 输出偏移。
-                targets = self._output_issue_times(grd_all, fh01_list)
-                target = np.array(targets, dtype="datetime64[ns]")
-                grd_all_01h = grd_all.interp(
-                    time=target, method=self.interp_method, kwargs={"fill_value": "extrapolate"}
+        grd_all = fcst
+        # 主场为 U，uv 为 V；只保留风速，风向不参与后续插值。
+        if uv is not None:
+            grd_all, _ = meb.u_v_to_speed_angle(grd_all, uv)
+        if self.index == "time":
+            # 沿起报时间插值：不改 dtime；目标时刻 = 最早起报 + 输出偏移。
+            targets = self._output_issue_times(grd_all, fh01_list)
+            target = np.array(targets, dtype="datetime64[ns]")
+            grd_all_01h = grd_all.interp(
+                time=target, method=self.interp_method, kwargs={"fill_value": "extrapolate"}
+            )
+            # 沿 time 做差；配不到起点的时刻会被去掉。
+            if change_delta is not None:
+                grd_all_01h = meb.change(
+                    grd_all_01h, delta=change_delta, used_coords="time"
                 )
-                # 沿 time 做差；配不到起点的时刻会被去掉。
-                if change_delta is not None:
-                    grd_all_01h = meb.change(
-                        grd_all_01h, delta=change_delta, used_coords="time"
-                    )
-            else:
-                # 沿 dtime：先补时效 0（若缺失），再按需把源时效换成分钟坐标后插值。
-                grd_all = self._ensure_lead0(grd_all)
-                interp_source = grd_all
-                if self.is_Min:
-                    minute_leads = np.rint(np.asarray(grd_all.dtime.values, dtype=float) * 60).astype(np.int64)
-                    interp_source = grd_all.assign_coords(dtime=minute_leads)
-                    interp_source.attrs = dict(grd_all.attrs)
-                    interp_source.attrs["dtime_units"] = "minute"
-                # 目标超出源两端时按斜率外推（fill_value=extrapolate）。
-                grd_all_01h = interp_source.interp(
-                    dtime=fh01_list, method=self.interp_method, kwargs={"fill_value": "extrapolate"}
+        else:
+            # 沿 dtime：先补时效 0（若缺失），再按需把源时效换成分钟坐标后插值。
+            grd_all = self._ensure_lead0(grd_all)
+            interp_source = grd_all
+            if self.is_Min:
+                minute_leads = np.rint(np.asarray(grd_all.dtime.values, dtype=float) * 60).astype(np.int64)
+                interp_source = grd_all.assign_coords(dtime=minute_leads)
+                interp_source.attrs = dict(grd_all.attrs)
+                interp_source.attrs["dtime_units"] = "minute"
+            # 目标超出源两端时按斜率外推（fill_value=extrapolate）。
+            grd_all_01h = interp_source.interp(
+                dtime=fh01_list, method=self.interp_method, kwargs={"fill_value": "extrapolate"}
+            )
+            # delta 已与 dtime 坐标同单位，直接 change。
+            if change_delta is not None:
+                grd_all_01h = meb.change(
+                    grd_all_01h, delta=change_delta, used_coords="dtime"
                 )
-                # delta 已与 dtime 坐标同单位，直接 change。
-                if change_delta is not None:
-                    grd_all_01h = meb.change(
-                        grd_all_01h, delta=change_delta, used_coords="dtime"
-                    )
-        except Exception as err:
-            print(err)
-            return None, None
+        if change_delta is not None:
+            self._check_delta_result(grd_all_01h)
         # 累计差分后的时段量：负值裁 0（由 clip_nonnegative 控制，与是否写盘无关）。
         if self.clip_nonnegative:
             grd_all_01h = grd_all_01h.copy(deep=True)

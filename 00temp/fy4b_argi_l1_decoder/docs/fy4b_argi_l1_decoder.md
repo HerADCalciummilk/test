@@ -31,7 +31,7 @@
 | 插件源码 | `src/fy4_latlon_channel_plugin.py` | 单文件 HDF 解码插件 |
 | 插件源码 | `src/fy4_batch_latlon_channel_plugin.py` | 批处理 HDF 解码插件 |
 | CLI | `cli/` | 在本包目录执行 `python -m cli`，用 `module=batch` 或 `module=single` |
-| 运行配置 | `resource/fy4.ini` | 命令行未显式传入的参数先读此文件，再没有则用预设 |
+| 运行配置 | `resource/conf.ini` | 默认参数配置，由 `@merge_params` 读取；命令行或调用参数优先于此文件 |
 | 旧示例 | `cli/run_fy4_batch.py` | 写死路径的批处理脚本，仍可直接运行 |
 | 文档 | `docs/README.md` | 原始 README |
 | 测试 | `test/test_fy4b_argi_l1_decoder.py` | 最小参数和元数据解析测试 |
@@ -46,13 +46,13 @@
 
 输出：
 
-- 单文件模式：`CHxx_wavelength.nc`。
-- 批处理模式：`output_root/CHxx/YYYYMMDD/YYYYMMDDHH.nc`。
-- 每个 NetCDF 包含 `channel_value(lat, lon)`、`lat`、`lon`。
+- 单文件模式：始终返回各通道 `xr.Dataset` 列表；给出 `output_dir` 时同时写出 `CHxx_wavelength.nc`，不给则不落盘。
+- 批处理模式：必须给出 `output_root`，写出 `output_root/CHxx/YYYYMMDD/YYYYMMDDHH.nc`，返回路径列表。
+- 每个 NetCDF（或返回的 `xr.Dataset`）包含 `channel_value(lat, lon)`、`lat`、`lon`。
 
 ## CLI 示例
 
-在本包目录下执行。没写的参数先读 `resource/fy4.ini`，配置里也没有再用代码预设。输入目录、输出目录和时间在两边都为空时会报错，不会猜测路径。网格预设为分辨率 `0.04`、纬度 `-60` 到 `60`、经度半宽 `75`、通道 `1-15`、重采样 `bilinear`。
+在本包目录下执行。参数由 `@merge_params` 按「调用参数 > 本次 `config` 指定的 ini > `resource/conf.ini` > 签名预设」四级合并。相对路径按包根目录解析。输入路径和批处理时间在两边都为空时会报错，不会猜测路径；批处理的输出目录同样必填，单文件的输出目录可留空（留空则不落盘，只返回数据；命令行下结果不会保存，只适合 Python 调用）。网格预设为分辨率 `0.04`、纬度 `-60` 到 `60`、经度半宽 `75`、通道 `1-15`、重采样 `bilinear`。
 
 ```bash
 python -m cli module=batch input_root=/mnt/data_229/SatelliteData/fy4b_l1 output_root=/mnt/data_229/SatelliteData/fy4b_channel_latlon start_time=2023010406 end_time=2023010423
@@ -87,9 +87,11 @@ FY-4B AGRI（Advanced Geostationary Radiation Imager，先进静止轨道辐射�
 ```python
 from cli.fy4b_argi_l1_decoder_cli import process
 
-process(
+datasets = process(
     module="single",
     input_hdf="D:/testdata/FY4/input.HDF",
     output_dir="D:/testdata/FY4/channel_data/case_name",
-)
+)  # 返回各通道 xr.Dataset 列表，同时写出 nc
+
+datasets = process(module="single", input_hdf="D:/testdata/FY4/input.HDF")  # 不给 output_dir：只返回数据，不落盘
 ```

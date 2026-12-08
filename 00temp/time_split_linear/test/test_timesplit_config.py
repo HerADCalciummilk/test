@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ini 补齐与目录结构。"""
+"""CLI 合参与目录结构：参数合并由 @merge_params 完成，函数体只做校验。"""
 from __future__ import annotations
 
 import inspect
@@ -8,11 +8,42 @@ from pathlib import Path
 import pytest
 
 from cli.time_split_linear_cli import process
-from utils.util_env import clear_ini_cache, resolve_args, resolve_module
+import time_split_linear.src.time_split_linear_plugin as plugin_module
+import utils.grid_combine as grid_combine
+
+REQUIRED = dict(
+    input_fh="0,6,3",
+    output_fh="0,6,1",
+    input_fmt="a/YYYYMMDDHH.TTT.nc",
+    time="2026072700",
+)
 
 
-def setup_module() -> None:
-    clear_ini_cache()
+class _FakePlugin:
+    """记录 CLI 传给插件的构造参数，不做真实插值。"""
+
+    seen: dict = {}
+
+    def __init__(self, **kwargs) -> None:
+        _FakePlugin.seen = kwargs
+
+    def process(self, fcst, uv=None):
+        return "fine", "coarse"
+
+
+@pytest.fixture
+def fake_run(monkeypatch):
+    """读数返回占位对象，插件换成记录器。"""
+    monkeypatch.setattr(grid_combine, "read_multi_griddata", lambda *args, **kwargs: object())
+    monkeypatch.setattr(plugin_module, "TimeSplitLinearPlugin", _FakePlugin)
+    _FakePlugin.seen = {}
+    return _FakePlugin
+
+
+def _ini(tmp_path: Path, body: str) -> str:
+    path = tmp_path / "run.ini"
+    path.write_text("[process]\n" + body, encoding="utf-8")
+    return str(path)
 
 
 def test_project_layout() -> None:
@@ -27,82 +58,85 @@ def test_project_layout() -> None:
     assert not (root / "cli" / "cal_griddata_TimeSplit_plugin_cli.py").is_file()
     assert not (root / "cli" / "timesplit_hourtomin_plugin_cli.py").is_file()
     assert not (root / "cli" / "readdata_fromtime_plugin_cli.py").is_file()
+    assert not (root / "utils" / "util_env.py").is_file()
 
 
-def test_timesplit_requires_paths() -> None:
-    assert resolve_module("timesplit") == "timesplit"
-    with pytest.raises(ValueError, match="input_fh"):
-        resolve_args(module="timesplit", output_fh="0,72,1", input_fmt="a.nc", time="2023070100")
+def test_signature_defaults_align_with_plugin() -> None:
+    cli = inspect.signature(process).parameters
+    plugin = inspect.signature(plugin_module.TimeSplitLinearPlugin.__init__).parameters
+    assert cli["interp_method"].default == plugin["interp_method"].default == "slinear"
+    assert cli["index"].default == plugin["index"].default == "dtime"
+    assert cli["is_min"].default == plugin["is_Min"].default is False
+    assert cli["delta"].default is None and cli["output_fmt"].default is None
+    assert "delta_hour" not in cli and "module" not in cli
 
 
-def test_explicit_overrides_ini() -> None:
-    got = resolve_args(
-        module="timesplit",
-        input_fh="0,72,3",
-        output_fh="0,72,1",
-        input_fmt="fcst.nc",
-        time="2023070100",
-        interp_method="linear",
-        is_fill0=True,
-    )
-    assert got["input_fh"] == "0,72,3"
-    assert got["interp_method"] == "linear"
-    assert got["is_fill0"] is True
-    assert got["is_min"] is False
-    assert got["index"] == "dtime"
-    assert got["output_fmt"] is None
-    minute = resolve_args(
-        module="timesplit",
-        input_fh="0,6,1",
-        output_fh="0,360,10",
-        input_fmt="fcst.nc",
-        time="2023070100",
-        is_min=True,
-    )
-    assert minute["is_min"] is True
-    along_time = resolve_args(
-        module="timesplit",
-        input_fh="0,0,1",
-        output_fh="0,120,30",
-        input_fmt="fcst.nc",
-        time="2023070100,2023070101,2023070102",
-        index="time",
-        is_min=True,
-    )
-    assert along_time["index"] == "time"
+@pytest.mark.parametrize("missing", ["input_fh", "output_fh", "input_fmt", "time"])
+def test_required_args_missing_raises(missing) -> None:
+    args = {key: value for key, value in REQUIRED.items() if key != missing}
+    with pytest.raises(ValueError, match=missing):
+        process(**args)
 
 
-def test_process_omitted_args_are_none() -> None:
-    params = inspect.signature(process).parameters
-    assert params["input_fh"].default is None
-    assert params["delta_hour"].default is None
-    assert params["is_fill0"].default is None
-    assert params["is_min"].default is None
-    assert params["index"].default is None
+def test_invalid_index_raises() -> None:
+    with pytest.raises(ValueError, match="index 只支持 dtime 或 time"):
+        process(index="bad", **REQUIRED)
 
 
-def test_delta_hour_is_named() -> None:
-    got = resolve_args(
-        module="timesplit",
-        input_fh="0,72,3",
-        output_fh="0,72,1",
-        input_fmt="fcst.nc",
-        time="2023070100",
-        delta_hour="3",
-    )
-    assert got["delta"] == "3"
+def test_explicit_overrides_ini(tmp_path, fake_run) -> None:
+    ini = _ini(tmp_path, "interp_method=cubic\nis_min=true\n")
+    process(config=ini, interp_method="linear", **REQUIRED)
+    assert fake_run.seen["interp_method"] == "linear"
+    assert fake_run.seen["is_Min"] is True  # ini 的 is_min=true 经注解转成 bool
+
+
+def test_ini_fills_missing_and_signature_default_is_last(tmp_path, fake_run) -> None:
+    process(config=_ini(tmp_path, "delta=1\n"), **REQUIRED)
+    assert fake_run.seen["delta"] == "1"
+    assert fake_run.seen["interp_method"] == "slinear"  # ini 没写，用签名默认值
+    assert fake_run.seen["is_Min"] is False
+    assert fake_run.seen["index"] == "dtime"
+
+
+def test_empty_delta_turns_off_ini_delta(tmp_path, fake_run) -> None:
+    # 命令行写 delta=（空串）算显性传入，压过 ini 的 delta；插件把空串当作不差分
+    process(config=_ini(tmp_path, "delta=1\n"), delta="", **REQUIRED)
+    assert fake_run.seen["delta"] is None
+
+
+def test_explicit_delta_overrides_ini_delta(tmp_path, fake_run) -> None:
+    process(config=_ini(tmp_path, "delta=1\n"), delta="3", **REQUIRED)
+    assert fake_run.seen["delta"] == "3"
 
 
 def test_process_raises_when_no_data_read(monkeypatch) -> None:
     # 读不到文件时抛 ValueError（nimm_cli 会输出到 stderr 并返回退出码 1），不再返回 (None, None)
-    import utils.grid_combine as grid_combine
-
     monkeypatch.setattr(grid_combine, "read_multi_griddata", lambda *args, **kwargs: None)
-    with pytest.raises(ValueError, match="未读到主场数据"):
-        process(
-            module="timesplit",
-            input_fh="0,6,3",
-            output_fh="0,6,1",
-            input_fmt="missing/YYYYMMDDHH.TTT.nc",
-            time="2026072700",
-        )
+    with pytest.raises(ValueError, match="未读到 input_fmt 对应数据"):
+        process(**{**REQUIRED, "input_fmt": "missing/YYYYMMDDHH.TTT.nc"})
+
+
+def test_process_raises_when_uv_not_read(monkeypatch) -> None:
+    # 主场读到、uv_fmt 给了但读不到：抛 ValueError；uv_fmt 为空时不读 V 分量
+    calls = []
+
+    def fake_read(fmt, *args, **kwargs):
+        calls.append(fmt)
+        return object() if fmt.startswith("u/") else None
+
+    monkeypatch.setattr(grid_combine, "read_multi_griddata", fake_read)
+    with pytest.raises(ValueError, match="未读到 uv_fmt（V 分量）对应数据"):
+        process(**{**REQUIRED, "input_fmt": "u/YYYYMMDDHH.TTT.nc"}, uv_fmt="v/YYYYMMDDHH.TTT.nc")
+    assert calls == ["u/YYYYMMDDHH.TTT.nc", "v/YYYYMMDDHH.TTT.nc"]
+
+
+def test_uv_fmt_empty_skips_reading_v(fake_run, monkeypatch) -> None:
+    calls = []
+
+    def fake_read(fmt, *args, **kwargs):
+        calls.append(fmt)
+        return object()
+
+    monkeypatch.setattr(grid_combine, "read_multi_griddata", fake_read)
+    process(uv_fmt="", **REQUIRED)
+    assert calls == [REQUIRED["input_fmt"]]

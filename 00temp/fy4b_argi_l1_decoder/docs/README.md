@@ -32,7 +32,7 @@ lon
 
 ## 命令行调用示例
 
-在本包目录下执行 `python -m cli`。没写的参数先读 `resource/fy4.ini`，再没有则用预设。
+在本包目录下执行 `python -m cli`。参数由 `@merge_params` 按「调用参数 > 本次 `config` 指定的 ini > `resource/conf.ini` > 签名预设」四级合并。
 
 ```bash
 python -m cli module=batch input_root=/mnt/data_229/SatelliteData/fy4b_l1 output_root=/mnt/data_229/SatelliteData/fy4b_channel_latlon start_time=2023010406 end_time=2023010423
@@ -88,11 +88,18 @@ plugin = FY4LatLonChannelPlugin(
     resampling="bilinear",
 )
 
-files = plugin.process(
+# A list of xr.Dataset (one per channel) is always returned.
+# With output_dir (or output_root) each dataset is also written to a NetCDF file.
+datasets = plugin.process(
     input_hdf=r"D:\testdata\FY4\input.HDF",
     output_dir=r"D:\testdata\FY4\channel_data\case_name",
 )
+
+# Without output_dir (and without output_root) nothing is written to disk.
+datasets = plugin.process(input_hdf=r"D:\testdata\FY4\input.HDF")
 ```
+
+The batch plugin always writes to `output_root`; it has no in-memory mode.
 
 ## Method
 

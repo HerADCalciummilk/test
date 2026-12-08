@@ -37,9 +37,10 @@ def test_cubic_dtime_too_few_points_raises() -> None:
         plugin.process(_lead_field([0, 3, 6]))
 
 
-def test_invalid_index_returns_none() -> None:
+def test_invalid_index_raises() -> None:
     plugin = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1], index="bad")
-    assert plugin.process(_lead_field([0, 3, 6])) == (None, None)
+    with pytest.raises(ValueError, match="index 只支持 dtime 或 time"):
+        plugin.process(_lead_field([0, 3, 6]))
 
 
 def test_cubic_dtime_enough_points_works() -> None:
@@ -62,13 +63,33 @@ def test_cubic_time_axis_too_few_points_raises() -> None:
         plugin.process(_issue_field(3))
 
 
+def test_delta_not_positive_raises() -> None:
+    plugin = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1], delta="0")
+    with pytest.raises(ValueError, match="delta 必须为正数"):
+        plugin.process(_lead_field([0, 3, 6]))
+
+
+def test_delta_off_grid_gives_empty_result_raises() -> None:
+    # 输出逐小时网格上没有 2.5 小时前的时刻，差分结果为空，必须报错而不是静默返回空场
+    plugin = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1], delta="2.5")
+    with pytest.raises(ValueError, match="差分后结果为空"):
+        plugin.process(_lead_field([0, 3, 6]))
+
+
+def test_delta_larger_than_step_is_valid_sliding_window() -> None:
+    # 3 小时滑动窗口、逐小时输出：t=0,1,2 没有 t-3 配对，保留 t=3..6 共 4 帧
+    fine, _ = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1], delta="3").process(_lead_field([0, 3, 6]))
+    assert fine.dtime.values.tolist() == [3, 4, 5, 6]
+
+
 def test_slinear_still_works_with_three_points() -> None:
     fine, _ = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1]).process(_lead_field([0, 3, 6]))
     assert fine is not None
     assert np.allclose(np.asarray(fine.values).reshape(7, -1)[:, 0], np.arange(7))
 
 
-def test_other_interp_errors_still_return_none() -> None:
-    # 不在点数表内的非法方法名：由 DataArray.interp 报错，保持原有约定：打印后返回 (None, None)
+def test_other_errors_propagate() -> None:
+    # 不在点数表内的非法方法名：由 DataArray.interp 报错，原样抛出，不返回 (None, None)
     plugin = TimeSplitLinearPlugin(output_fh_list=[0, 6, 1], interp_method="not_a_method")
-    assert plugin.process(_lead_field([0, 3, 6])) == (None, None)
+    with pytest.raises(Exception):
+        plugin.process(_lead_field([0, 3, 6]))

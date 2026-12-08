@@ -15,7 +15,7 @@
 
 ## 算法功能
 
-- `TimeSplitLinearPlugin`：对内存中的格点沿 `dtime` 或 `time` 插值。读文件不在插件里：CLI 模块级 `process` 内完成解析与 `read_multi_griddata` 读拼后再传入。`index` 默认 `dtime`。`index="time"` 时输入场已含多个起报时间，输出三元组是相对最早起报时间的偏移。`is_Min` 默认关闭；打开后输出坐标按分钟。沿 `dtime` 时，没有时效 0 就先补一帧全 0，已有时效 0 则保留原值，分钟输出再把源时效乘 60。沿 `time` 时不补这帧，预报时效也不变。插值方法默认 `slinear`，可用 `interp_method` 更换。可选传入 V 分量合成风速，或做差分。`delta` 为累计差分间隔：单位与 `is_Min` 一致（假=小时，真=分钟），不必等于 `output_fh` 步长；有值时差分后细场负值裁成 `0`（与是否写盘无关；瞬时场不要设）。`index=time` 且分钟输出时，插件把分钟间隔换成小时再交给 `meb.change`。给出输出模板时，每个输出时效或每个输出起报时间写成一个 nc。分钟起报时间的模板要带 `FF`。分钟时效超过 999 时，路径模板用 `TTTT`。目标超出源坐标两端时按斜率外推。
+- `TimeSplitLinearPlugin`：对内存中的格点沿 `dtime` 或 `time` 插值。读文件不在插件里：CLI 模块级 `process` 内完成解析与 `read_multi_griddata` 读拼后再传入。`index` 默认 `dtime`。`index="time"` 时输入场已含多个起报时间，输出三元组是相对最早起报时间的偏移。`is_Min` 默认关闭；打开后输出坐标按分钟。沿 `dtime` 时，没有时效 0 就先补一帧全 0，已有时效 0 则保留原值，分钟输出再把源时效乘 60。沿 `time` 时不补这帧，预报时效也不变。插值方法默认 `slinear`，可用 `interp_method` 更换。可选传入 V 分量合成风速，或做差分。`delta` 为累计差分间隔：单位与 `is_Min` 一致（假=小时，真=分钟），不必等于 `output_fh` 步长；有值时差分后细场负值裁成 `0`（与是否写盘无关；瞬时场不要设：留空即不差分，写 `0` 会报错）。`index=time` 且分钟输出时，插件把分钟间隔换成小时再交给 `meb.change`。给出输出模板时，每个输出时效或每个输出起报时间写成一个 nc。分钟起报时间的模板要带 `FF`。分钟时效超过 999 时，路径模板用 `TTTT`。目标超出源坐标两端时按斜率外推。
 
 多时效读拼不在本包插件内，见共用工具 `00temp/utils/grid_combine.py`：
 
@@ -39,15 +39,15 @@
 
 - `src/`：`TimeSplitLinearPlugin` 时效处理插件。
 - `cli/`：对应 CLI 入口。
-- `resource/conf.ini`：命令行未显式传入的参数先读此文件，再没有则用代码预设。
-- `utils/util_env.py`：读取 `resource/conf.ini`。多时效读取和拼接在上一级共享目录 `00temp/utils/grid_combine.py`，由本包 `utils` 并入后以 `utils.grid_combine` 调用。
-- `test/`：命令行缺省参数测试。
+- `resource/conf.ini`：`[process]` 节的非空项。命令行未显式传入的参数先读 `config=` 指定的文件，再读此文件，最后用 `process` 签名上的默认值。
+- `utils/`：多时效读取和拼接在上一级共享目录 `00temp/utils/grid_combine.py`，由本包 `utils` 并入后以 `utils.grid_combine` 调用；参数合并由 `utils.merge_params` 的装饰器完成。
+- `test/`：命令行参数合并、点数检查等测试。
 - `nbs/`：方法说明、参数表和命令行示例 notebook。
 - `docs/`：本说明。
 
 ## CLI 示例
 
-在本包目录下执行。没写的参数先读 `resource/conf.ini`，配置里也没有再用代码预设。路径和时效列表两边都为空时会报错。`TimeSplitLinearPlugin` 的 CLI 会进入模块级 `process`：读数、拼接后调用插件。
+在本包目录下执行。没写的参数先读 `config=` 指定的 ini，再读 `resource/conf.ini`，都没有再用 `process` 签名上的默认值。`input_fh`、`output_fh`、`input_fmt`、`time` 四项必填，合并后仍为空会报错。`delta=` 写成空值表示不差分，可以压过 ini 里的 `delta`。`TimeSplitLinearPlugin` 的 CLI 会进入模块级 `process`：读数、拼接后调用插件。
 
 ```bash
 python -m cli input_fh=0,72,3 output_fh=0,72,1 input_fmt=<预报模板> time=2023070100
@@ -55,7 +55,7 @@ python -m cli input_fh=0,6,1 output_fh=0,360,10 is_min=true input_fmt=<预报模
 python -m cli index=time input_fh=0,0,1 output_fh=0,120,30 is_min=true input_fmt=<预报模板> time=2023070100,2023070101,2023070102
 ```
 
-插值方法预设 `slinear`，分钟输出预设关闭，插值轴预设 `dtime`。
+插值方法默认 `slinear`，分钟输出默认关闭，插值轴默认 `dtime`（即 `process` 签名上的默认值，与插件一致）。
 
 ## 依赖与运行条件
 
