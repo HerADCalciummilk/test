@@ -1,0 +1,11 @@
+[2026-12-01 16:05:21,425] [MainProcess] [22320] [INFO] [frequency_matching_rain24_cli.py:151] [process] - frequency matching mode=original（建议配置 resource/conf.ini）
+[2026-12-01 16:05:25,398] [SpawnPoolWorker-1] [37748] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:25,400] [SpawnPoolWorker-3] [22540] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:25,401] [SpawnPoolWorker-2] [17416] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:25,403] [SpawnPoolWorker-4] [10296] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:30,217] [SpawnPoolWorker-8] [26468] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:30,217] [SpawnPoolWorker-5] [3956] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:30,228] [SpawnPoolWorker-6] [35856] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:30,234] [SpawnPoolWorker-7] [21220] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:34,658] [SpawnPoolWorker-9] [35616] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json
+[2026-12-01 16:05:34,666] [SpawnPoolWorker-10] [35068] [ERROR] [frequency_matching_rain24_plugin_util.py:156] [_load_dataset] - 缺失配置文件：D:\Work\NIMM_pip_repos\00temp\frequency_matching_rain24\resource\globalECMWF_C1D.json

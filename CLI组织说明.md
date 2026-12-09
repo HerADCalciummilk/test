@@ -1,21 +1,28 @@
-# CLI 组织说明
+﻿# CLI 组织说明
 
-本文说明 `00temp` 各子模块如何组织命令行入口：目录职责、装饰器合参、CLI 调度与参数传递。
+本文说明算法仓库各子模块如何组织命令行入口：目录职责、装饰器合参、CLI 调度与参数传递。
+
+当前布局（PEP 420）：**类别目录无 `__init__.py`（命名空间）**；算法包有 `__init__.py`；共享工具为 `ancillary.utils`。**导入根是仓库根**（须在 `sys.path` / `PYTHONPATH` 上）。
 
 
 
 ## 1. 目录怎么分
 
 ```text
-{包名}/
-  cli/
-    {包名}_cli.py          # 主入口：@merge_params 装饰的 process
-    __main__.py            # process()（已带装饰器，读 conf.ini）
-  src/
-    *_plugin.py            # 算法与可复用步骤
-  resource/
-    conf.ini               # 默认运行配置，与 process 形参对应
-  __main__.py              # python -m {包名} → nimm_cli
+<仓库根>/                          # 导入根
+  <类别>/                          # 如 calibrate/、downscale/；无 __init__.py
+    <包名>/
+      cli/
+        {包名}_cli.py              # 主入口：@merge_params 装饰的 process
+        __main__.py                # 包根下 python -m cli 时用
+      src/
+        *_plugin.py                # 算法与可复用步骤
+      resource/
+        conf.ini                   # 默认运行配置，与 process 形参对应
+      __main__.py                  # python -m <类别>.<包名> → nimm_cli
+      utils/                       # 可选：本包工具（勿再当顶层 utils）
+  ancillary/
+    utils/                         # 共享：merge_params、nimm_cli、pkg_layout…
 ```
 
 | 位置 | 内容 |
@@ -23,18 +30,21 @@
 | `cli/*_cli.py` | 定义 `process` 形参、合参后校验/展开任务、调 `src` |
 | `src/` | 算法原理与可复用步骤；**不再读 conf** |
 | `resource/conf.ini` | 默认配置；键名对应 `process` 形参 |
+| `ancillary/utils/` | 跨包共享：`merge_params`、`nimm_cli`、`cli_base` 等 |
 
 原则：
 
 - `process` 是对外入口；有多条可并行任务时再用 `_process` + `SimpleParallelTool`，单次流水线把正文写在 `process` 即可。
 - `src` 只吃已经合好的参数，不做 ini 二次读取。
 - 有几条独立主程序，就写几个 `*_cli.py`；**禁止** CLI → CLI 互相转发。
+- 导入约定：`from <类别>.<包名>...`；共享工具 `from ancillary.utils...`。  
+  **例外**：`00_blend` 非法标识符，不能 `from multi_blend.00_blend...`，调度走 `nimm_cli` / 按文件加载。
 
 
 
 ## 2. 装饰器 `@merge_params`
 
-定义在 `00temp/utils/merge_params.py`，用来装饰 CLI 的 **`process`**。  
+定义在 `ancillary/utils/merge_params.py`，用来装饰 CLI 的 **`process`**。  
 真正的函数体执行前，装饰器先把「命令行 / Python 调用 / 配置文件 / 签名预设」收成一套完整参数，再调用函数体。
 
 ### 2.1 参数整合优先级（高 → 低，务必按此理解）
@@ -86,7 +96,7 @@
 ### 2.3 怎么挂装饰器
 
 ```python
-from utils.merge_params import merge_params
+from ancillary.utils.merge_params import merge_params
 
 # 默认：优先读 [process] 节；无该节则合并全部节；也支持无节头扁平 ini
 @merge_params()
@@ -119,46 +129,55 @@ def process(mode: str = "lonlat-to-equal", ..., config=None):
 
 
 
-## 3. 用户如何调用（三种方式）
+## 3. 用户如何调用
 
-工作目录一般在 **`00temp`**（用 `python -m {包名}` / `nimm_cli` 时不要先 `cd` 进子包）。  
-参数一律 `key=value`（也支持 `--key=value`）。三种方式共用同一套 `@merge_params`，优先级见 §2.1。
+工作目录一般在 **仓库根**（用 `nimm_cli` / `python -m <类别>.<包名>` 时不要先 `cd` 进子包）。  
+参数一律 `key=value`（也支持 `--key=value`）。下列方式共用同一套 `@merge_params`，优先级见 §2.1。
 
-### 3.1 写一个 `.py`，引入 cli 的 `process` 执行
+### 3.1 写一个 `.py`，按命名空间引入 `process`
 
-适合脚本、notebook、其它模块里直接调：
+适合脚本、notebook、其它模块里直接调。仓库根须在 `sys.path` 上：
 
 ```python
-# 例：run_rain24.py（先保证能 import 到该包子模块）
+# 例：run_rain24.py
 import sys
 from pathlib import Path
 
-_TEMP = Path(r"D:\Work\NIMM_pip_repos\00temp")
-_PKG = _TEMP / "frequency_matching_rain24"
-sys.path[:0] = [str(_PKG), str(_TEMP)]
+_REPO = Path(r"D:\workspace\NIMM_pip_repos")
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
 
-from cli.frequency_matching_rain24_cli import process
+from calibrate.frequency_matching_rain24.cli.frequency_matching_rain24_cli import process
 
 process()  # 默认 conf.ini + 签名预设
 process(match_mode="aligned", pro_count=4)  # 显性参数
 process(config="resource/conf_aligned.ini", match_mode="aligned")  # 换输入 ini + 显性
 ```
 
-要点：导入的是 **`cli/{包名}_cli.py` 里已装饰的 `process`**；相对路径按该包根解析。
+插件同理：
 
-### 3.2 包根 `__main__.py`：`python -m {包名}` + 参数
-
-每个子模块包根有 `__main__.py`，内部把包名和 `sys.argv` 转给 `nimm_cli`，从而支持：
-
-```text
-cd D:\Work\NIMM_pip_repos\00temp
-
-python -m frequency_matching_rain24
-python -m frequency_matching_rain24 match_mode=original pro_count=4
-python -m frequency_matching_rain24 config=resource/conf_aligned.ini match_mode=aligned
+```python
+from downscale.orographic_temperature_downscaling.src.lapse_rate import LapseRate
+from ancillary.utils.merge_params import merge_params
 ```
 
-包根 `__main__.py` 典型写法：
+要点：导入的是 **`cli/{包名}_cli.py` 里已装饰的 `process`**；相对路径按该包根解析。  
+旧写法 `from cli.xxx_cli import process` / `from utils.merge_params` / 只把类别目录挂进 path **已废弃**。
+
+### 3.2 `python -m <类别>.<包名>` + 参数
+
+包根 `__main__.py` 把包名和 `sys.argv` 转给 `nimm_cli`：
+
+```text
+cd D:\workspace\NIMM_pip_repos
+
+python -m calibrate.frequency_matching_rain24
+python -m calibrate.frequency_matching_rain24 match_mode=original pro_count=4
+python -m calibrate.frequency_matching_rain24 config=resource/conf_aligned.ini match_mode=aligned
+python -m downscale.orographic_temperature_downscaling
+```
+
+包根 `__main__.py` 典型写法（保证仓库根在 path 上）：
 
 ```python
 # {包名}/__main__.py
@@ -167,45 +186,61 @@ import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent
-_TEMP = _ROOT.parent
+_CAT = _ROOT.parent
+_REPO_ROOT = _CAT.parent
+for _path in (str(_REPO_ROOT), str(_ROOT)):
+    if _path in sys.path:
+        sys.path.remove(_path)
 sys.path.insert(0, str(_ROOT))
 importlib.import_module("cli.%s_cli" % _ROOT.name)
-if str(_TEMP) not in sys.path:
-    sys.path.insert(1, str(_TEMP))
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(1, str(_REPO_ROOT))
 
-from utils.nimm_cli import nimm_cli
+from ancillary.utils.nimm_cli import nimm_cli
 
 if __name__ == "__main__":
     raise SystemExit(nimm_cli([_ROOT.name, *sys.argv[1:]]))
 ```
 
-另：已在**子模块包根**时，也可用 `python -m cli key=value ...`（走 `cli/__main__.py`，直接 `process()`）。
-
-### 3.3 `nimm_cli`：接收模块名 + 参数
-
-统一调度器，显式写模块名（与 §3.2 等价，可跑任意子模块，含同包次入口）：
+另：已在**算法包根**（`cli/` 的上一级，不是 `cli/` 里面）时，可用：
 
 ```text
-cd D:\Work\NIMM_pip_repos\00temp
+cd D:\workspace\NIMM_pip_repos\calibrate\frequency_matching_rain24
+python -m cli key=value ...
+```
 
-python -m utils.nimm_cli frequency_matching_rain24
-python -m utils.nimm_cli frequency_matching_rain24 match_mode=aligned pro_count=4
-python -m utils.nimm_cli frequency_matching_rain24 config=resource/conf_aligned.ini
+这走 `cli/__main__.py`，直接调本包 `process()`。
+
+### 3.3 `nimm_cli`：短名调度（推荐统一入口）
+
+参数仍用**算法包短名**（不必写类别）；内部用 `pkg_layout.package_dir` 解析到 `<类别>/<包名>`：
+
+```text
+cd D:\workspace\NIMM_pip_repos
+
+python -m ancillary.utils.nimm_cli
+python -m ancillary.utils.nimm_cli frequency_matching_rain24
+python -m ancillary.utils.nimm_cli frequency_matching_rain24 match_mode=aligned pro_count=4
+python -m ancillary.utils.nimm_cli frequency_matching_rain24 config=resource/conf_aligned.ini
 
 # 同包次入口（如 cartopy）
-python -m utils.nimm_cli coordinate_projection_transform cli=cartopy mode=lonlat-to-equal source_cube=...
+python -m ancillary.utils.nimm_cli coordinate_projection_transform cli=cartopy mode=lonlat-to-equal source_cube=...
+
+# 数字前缀包（非法模块名）
+python -m ancillary.utils.nimm_cli 00_blend
 ```
 
 内部：定位 `cli/{包名}_cli.py`（或 `cli=` 指定的次入口）→ 取 `process` → `process(**kwargs)`。  
 `nimm_cli` **不读 ini、不合参**；合参全由该 `process` 上的 `@merge_params` 完成。
 
-### 3.4 三种方式对照
+### 3.4 方式对照
 
 | 方式 | 怎么用 | 内部 |
 |------|--------|------|
-| **1. Python 引入** | 自写 `.py`：`from cli.{包名}_cli import process` → `process(...)` | 直接调装饰后的 `process` |
-| **2. `python -m {包名}`** | 包根 `__main__.py` + 命令行 `key=value` | `__main__` → `nimm_cli([包名, ...])` |
-| **3. `nimm_cli`** | `python -m utils.nimm_cli {包名} key=value ...` | 按模块名找 `*_cli.py` → `process(**kwargs)` |
+| **1. Python 引入** | `from <类别>.<包>.cli.{包}_cli import process` → `process(...)` | 直接调装饰后的 `process` |
+| **2. `python -m <类别>.<包>`** | 包根 `__main__.py` + `key=value` | → `nimm_cli([包名, ...])` |
+| **3. `nimm_cli`** | `python -m ancillary.utils.nimm_cli <包名> key=value ...` | 短名定位 `*_cli.py` → `process(**kwargs)` |
+| **4. 包根下 `python -m cli`** | 先 `cd` 到 `<类别>/<包名>/` | `cli/__main__.py` → 本包 `process()` |
 
 `config=` / `ini_path=` 只用来指定**本次输入配置文件**；业务参数仍用各自的 `key=value` / 关键字参数。
 
@@ -263,6 +298,8 @@ def process(method: str = "db", values=None, threshold: float = 0.1, config=None
 **多任务**（可选并行）：把「本批共用」收进 `run`，把「每条变化」收进任务列表，再传给 `_process`：
 
 ```python
+from ancillary.utils.multipro_plugin import SimpleParallelTool
+
 def _process(item, **run):
     # item：本条任务特有；run：合参后的共用参数
     Demo(**run).process(item)
@@ -299,4 +336,3 @@ def process(input_path: str = None, output_path: str = None, pro_count: int = 1,
 
 - `_process` / `src` **禁止再读 conf**；只使用上游传下来的值。
 - 仅当存在多条可并行任务时才上 `pro_count` + `SimpleParallelTool`；单次流水线不要空 `_process` 或 `task_key: [1]`。
-

@@ -1,0 +1,21 @@
+[2026-12-08 09:51:20,531] [MainProcess] [4168] [INFO] [frequency_matching_rain24_cli.py:151] [process] - frequency matching mode=aligned（建议配置 resource/conf_aligned.ini）
+[2026-12-08 09:51:20,534] [MainProcess] [4168] [INFO] [frequency_matching_rain24_cli.py:151] [process] - frequency matching mode=aligned（建议配置 resource/conf_aligned.ini）
+[2026-12-08 09:51:20,536] [MainProcess] [4168] [INFO] [frequency_matching_rain24_cli.py:151] [process] - frequency matching mode=aligned（建议配置 resource/conf_aligned.ini）
+[2026-12-08 09:58:30,499] [MainProcess] [2500] [INFO] [frequency_matching_rain24_cli.py:151] [process] - frequency matching mode=aligned（建议配置 resource/conf_aligned.ini）
+[2026-12-08 09:58:56,707] [SpawnPoolWorker-4] [34808] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,707] [SpawnPoolWorker-3] [21636] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,710] [SpawnPoolWorker-2] [9584] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+
+[2026-12-08 09:58:56,710] [SpawnPoolWorker-3] [21636] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,710] [SpawnPoolWorker-1] [23288] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,712] [SpawnPoolWorker-4] [34808] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,712] [SpawnPoolWorker-2] [9584] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,712] [SpawnPoolWorker-3] [21636] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,713] [SpawnPoolWorker-1] [23288] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,714] [SpawnPoolWorker-4] [34808] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,714] [SpawnPoolWorker-2] [9584] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,714] [SpawnPoolWorker-1] [23288] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,714] [SpawnPoolWorker-3] [21636] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,715] [SpawnPoolWorker-4] [34808] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,715] [SpawnPoolWorker-2] [9584] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
+[2026-12-08 09:58:56,716] [SpawnPoolWorker-4] [34808] [ERROR] [frequency_matching_rain24_plugin_util.py:167] [_load_dataset] - 当前数据缺失
