@@ -15,29 +15,37 @@ from common import (
 
 
 class ParsePackageRefTests(unittest.TestCase):
-    def test_mid_and_official(self) -> None:
+    def test_mid_package(self) -> None:
         mid = parse_package_ref(Path("00temp/demo/src/a.py"))
         self.assertIsNotNone(mid)
         assert mid is not None
         self.assertEqual(mid.layout, "mid")
         self.assertEqual(mid.package_id, "00temp/demo")
-
-        official = parse_package_ref(Path("NIMM/02diagnostic/demo/plugin.py"))
-        self.assertIsNotNone(official)
-        assert official is not None
-        self.assertEqual(official.layout, "official")
-        self.assertEqual(official.package_id, "NIMM/02diagnostic/demo")
-
-        via_cli = parse_package_ref(Path("cli/02diagnostic/demo/run.py"))
-        self.assertIsNotNone(via_cli)
-        assert via_cli is not None
-        self.assertEqual(via_cli.package_id, "NIMM/02diagnostic/demo")
+        self.assertEqual(mid.source_dir(Path(".")).as_posix(), "00temp/demo/src")
 
     def test_not_a_package(self) -> None:
-        self.assertIsNone(parse_package_ref(Path("NIMM/utils/helper.py")))
-        self.assertIsNone(parse_package_ref(Path("NIMM/02diagnostic")))
         self.assertIsNone(parse_package_ref(Path("docs/README.md")))
+        self.assertIsNone(parse_package_ref(Path("cli/02diagnostic/demo/run.py")))
+        self.assertIsNone(parse_package_ref(Path("docs/02diagnostic/demo/README.md")))
         self.assertIsNone(parse_package_ref(Path("")))
+
+    def test_category_package_sits_under_repo_root(self) -> None:
+        ref = parse_package_ref(
+            Path("downscale/orographic_temperature_downscaling/src/lapse_rate.py")
+        )
+        self.assertIsNotNone(ref)
+        assert ref is not None
+        self.assertEqual(ref.layout, "mid")
+        self.assertEqual(ref.package_id, "downscale/orographic_temperature_downscaling")
+        self.assertEqual(
+            ref.required_tree_paths()["src"].as_posix(),
+            "downscale/orographic_temperature_downscaling/src",
+        )
+        self.assertIsNone(parse_package_ref(Path("downscale/utils/helper.py")))
+        resolved = resolve_path_arg(Path("."), "seamless/linear_scd_multi_time_fusion")
+        self.assertIsNotNone(resolved)
+        assert resolved is not None
+        self.assertEqual(resolved.package_id, "seamless/linear_scd_multi_time_fusion")
 
 
 class ResolvePathArgTests(unittest.TestCase):
@@ -48,7 +56,7 @@ class ResolvePathArgTests(unittest.TestCase):
         assert mid is not None
         self.assertEqual(mid.package_id, "00temp/demo")
 
-        self.assertIsNone(resolve_path_arg(repo, "NIMM/utils"))
+        self.assertIsNone(resolve_path_arg(repo, "docs/02diagnostic/demo"))
         self.assertIsNone(resolve_path_arg(repo, "README.md"))
 
 
@@ -65,12 +73,11 @@ class DiscoverPackagesTests(unittest.TestCase):
             found = discover_packages(repo, files)
             self.assertEqual([p.package_id for p in found], ["00temp/demo"])
 
-    def test_official_from_companion_tree(self) -> None:
+    def test_repo_docs_are_not_a_package(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             files = [Path("docs/02diagnostic/demo/README.md")]
-            found = discover_packages(repo, files)
-            self.assertEqual([p.package_id for p in found], ["NIMM/02diagnostic/demo"])
+            self.assertEqual(discover_packages(repo, files), [])
 
 
 class PathIsUnderTests(unittest.TestCase):

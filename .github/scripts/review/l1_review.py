@@ -79,12 +79,8 @@ def add_finding(
 
 
 def check_structure(repo: Path, package: PackageRef, findings: list[Finding]) -> None:
-    """必要目录是否齐全；正式六棵树与中间包内六目录，均为 blocker。"""
-    rule_id = (
-        "MISSING_REQUIRED_DIR_OFFICIAL"
-        if package.layout == "official"
-        else "MISSING_REQUIRED_DIR"
-    )
+    """必要目录是否齐全。包内六目录缺一即 blocker。"""
+    rule_id = "MISSING_REQUIRED_DIR"
     missing: list[str] = []
     for name, rel in package.required_tree_paths().items():
         if not (repo / rel).is_dir():
@@ -154,14 +150,11 @@ def check_file_content(
     if skip_heuristic:
         return
 
-    # 有包：只扫该包源码根；无包：中间 src/ 或正式 NIMM（含 utils）里的 .py
+    # 有包：只扫该包源码根；无包：变更落在 src/ 下的 .py
     scan_io = False
     if plugin_source_root is not None and path.suffix == ".py":
         scan_io = path_is_under(path, plugin_source_root)
-    elif path.suffix == ".py" and (
-        "src" in path.parts or (len(path.parts) >= 1 and path.parts[0] == "NIMM")
-    ):
-        # 中间 src/、正式 NIMM/（含公共 utils）源码侧疑似 I/O
+    elif path.suffix == ".py" and "src" in path.parts:
         scan_io = True
 
     if scan_io:
@@ -276,8 +269,8 @@ class _ClassRecord:
 def check_plugins(repo: Path, package: PackageRef, findings: list[Finding]) -> None:
     """插件形态检查（AST）。
 
-    - 中间扫 包/src/，正式扫 NIMM/<kind>/<pkg>/；utils 参与继承图，但不要求业务 process
-    - 具体插件须有 __init__、非空 process；至少一个（非 utils）
+    - 扫包内 src/；utils 参与继承图，但不要求业务 process
+    - 具体插件须有非空 process；不要求定义 __init__；至少一个（非 utils）
     """
     src = package.source_dir(repo)
     if not src.is_dir():
@@ -345,15 +338,6 @@ def check_plugins(repo: Path, package: PackageRef, findings: list[Finding]) -> N
 
         concrete_count += 1
         class_loc = f"{rec.rel}:{rec.name}"
-
-        if "__init__" not in rec.methods:
-            add_finding(
-                findings,
-                "PLUGIN_MISSING_INIT",
-                class_loc,
-                "具体插件类缺少 __init__",
-                rec.lineno,
-            )
 
         process_fn = rec.methods.get("process")
         if process_fn is None:
@@ -434,14 +418,6 @@ def check_plugins_on_files(repo: Path, py_files: list[Path], findings: list[Find
         if not _inherits_plugin_base(rec.name, bases_by_class):
             continue
         class_loc = f"{rec.rel}:{rec.name}"
-        if "__init__" not in rec.methods:
-            add_finding(
-                findings,
-                "PLUGIN_MISSING_INIT",
-                class_loc,
-                "具体插件类缺少 __init__（无包文件级检查）",
-                rec.lineno,
-            )
         process_fn = rec.methods.get("process")
         if process_fn is None:
             add_finding(
@@ -541,15 +517,15 @@ def main() -> int:
                     findings,
                     "PACKAGE_NO_ENTRY_DIR",
                     raw,
-                    "无法识别为中间包 00temp/<pkg> 或正式包 NIMM|配套/<kind>/<pkg>",
+                    "无法识别为算法包 <category>/<pkg> 或 00temp/<pkg>",
                 )
                 continue
-            if ref.layout == "mid" and not mid_has_entry_dirs(repo, ref):
+            if not mid_has_entry_dirs(repo, ref):
                 add_finding(
                     findings,
                     "PACKAGE_NO_ENTRY_DIR",
                     ref.package_id,
-                    "指定中间包同时缺少 src/ 与 cli/，无法按算法包做整包检查",
+                    "指定包同时缺少 src/ 与 cli/，无法按算法包做整包检查",
                 )
                 continue
             packages.append(ref)
@@ -561,7 +537,7 @@ def main() -> int:
                 findings,
                 "PACKAGE_NO_ENTRY_DIR",
                 package.package_id,
-                "变更落在 00temp 算法路径下但同时缺少 src/ 与 cli/，未按算法包做整包检查",
+                "变更落在 <category>/<pkg> 或 00temp/<pkg> 下，但同时缺少 src/ 与 cli/，未按算法包做整包检查",
             )
     else:
         packages = []
@@ -609,7 +585,8 @@ def main() -> int:
         abs_path = path if path.is_absolute() else repo / path
         if abs_path.is_file() and abs_path.suffix == ".py":
             py_files.append(abs_path)
-    run_flake8(repo, py_files, findings)
+    if py_files:
+        run_flake8(repo, py_files, findings)
 
     report = build_report([item.package_id for item in packages], findings)
     out = Path(args.json)

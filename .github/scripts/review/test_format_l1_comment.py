@@ -54,7 +54,7 @@ class ReviewCommentRoundTests(unittest.TestCase):
                         "message": "缺 process",
                     }
                 ],
-                "packages": ["NIMM/x/y"],
+                "packages": ["downscale/demo"],
             },
             sha="fff",
             l2_status="pending",

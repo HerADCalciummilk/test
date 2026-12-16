@@ -81,7 +81,6 @@ data/
 .cursor/**
 !.cursor/skills/
 .cursor/skills/*
-!.cursor/skills/algo-release/
 !.cursor/skills/nimm-algo-review/
 # 本机解释器路径（个人环境，不提交）
 .cursor/skills/nimm-algo-review/.python-path

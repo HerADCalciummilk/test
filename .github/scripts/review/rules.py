@@ -39,21 +39,11 @@ RULES = {
         title="疑似凭据或私钥",
         note="仓库一般不含密钥；仅拦截误提交的私钥或典型云密钥。",
     ),
-    "MISSING_REQUIRED_DIR_OFFICIAL": Rule(
-        id="MISSING_REQUIRED_DIR_OFFICIAL",
-        severity="blocker",
-        title="正式算法缺少必要目录树",
-        note=(
-            "正式算法 (kind,pkg) 须具备："
-            "NIMM/<kind>/<pkg>/ 以及同级配套 "
-            "cli|test|docs|nbs|resource/<kind>/<pkg>/。"
-        ),
-    ),
     "MISSING_REQUIRED_DIR": Rule(
         id="MISSING_REQUIRED_DIR",
         severity="blocker",
         title="中间目录缺少必要子目录",
-        note="00temp/ 亦须具备 src、cli、test、docs、nbs、resource；缺失则阻断。",
+        note="<category>/<pkg> 与 00temp/<pkg> 须具备 src、cli、test、docs、nbs、resource；缺失则阻断。",
     ),
     "HARDCODED_BIZ_PATH": Rule(
         id="HARDCODED_BIZ_PATH",
@@ -65,7 +55,7 @@ RULES = {
         id="PLUGIN_FILE_IO",
         severity="warning",
         title="源码中疑似文件 I/O",
-        note="规范要求插件 process() 不读写文件；中间扫 src/，正式扫 NIMM/<kind>/<pkg>/；当前先警告。",
+        note="规范要求插件 process() 不读写文件；扫描包内 src/；当前先警告。",
     ),
     "UNDECLARED_NATIVE_BINARY": Rule(
         id="UNDECLARED_NATIVE_BINARY",
@@ -84,15 +74,9 @@ RULES = {
         severity="blocker",
         title="未找到具体插件类",
         note=(
-            "中间包扫 00temp/<pkg>/src/，正式包扫 NIMM/<kind>/<pkg>/（均跳过其下 utils/）："
+            "扫描 <category>/<pkg>/src/ 或 00temp/<pkg>/src/（跳过其下 utils/）："
             "至少有一个（直接或间接）继承 BasePlugin 或 PostProcessingPlugin 的具体插件类。"
         ),
-    ),
-    "PLUGIN_MISSING_INIT": Rule(
-        id="PLUGIN_MISSING_INIT",
-        severity="blocker",
-        title="具体插件缺少 __init__",
-        note="具体插件类须定义 __init__（无参时可为空实现）。",
     ),
     "PLUGIN_MISSING_PROCESS": Rule(
         id="PLUGIN_MISSING_PROCESS",
@@ -127,10 +111,9 @@ RULES = {
     "PACKAGE_NO_ENTRY_DIR": Rule(
         id="PACKAGE_NO_ENTRY_DIR",
         severity="blocker",
-        title="中间目录缺少 src/cli",
+        title="算法包缺少 src/cli",
         note=(
-            "仅针对 00temp/<pkg>：变更落在该路径下但包内同时缺少 src/ 与 cli/，阻断。"
-            "正式树缺 NIMM/<kind>/<pkg> 归入 MISSING_REQUIRED_DIR_OFFICIAL。"
+            "针对 <category>/<pkg> 与 00temp/<pkg>：变更落在该路径下但包内同时缺少 src/ 与 cli/，阻断。"
         ),
     ),
     "DANGEROUS_API": Rule(

@@ -93,13 +93,13 @@ class PushPathFilterTests(unittest.TestCase):
     def test_drops_paths_only_brought_by_merging_base(self) -> None:
         push = [
             ".github/scripts/release/issue_sync.py",
-            "docs/02diagnostic/demo_official_ok/README.md",
+            "downscale/demo/docs/README.md",
             "docs/算法更新管理.md",
         ]
-        vs_base = ["docs/02diagnostic/demo_official_ok/README.md"]
+        vs_base = ["downscale/demo/docs/README.md"]
         self.assertEqual(
             intersect_push_with_base(push, vs_base),
-            ["docs/02diagnostic/demo_official_ok/README.md"],
+            ["downscale/demo/docs/README.md"],
         )
 
     def test_keeps_own_edit_to_file_also_on_base(self) -> None:
@@ -120,7 +120,7 @@ class CommentFormatTests(unittest.TestCase):
         body = format_progress_comment(
             pr_number=8,
             sha="abc1234deadbeef",
-            paths=["NIMM/02diagnostic/demo/a.py"],
+            paths=["downscale/demo/src/a.py"],
             summary="改了阈值。",
             when=datetime(2026, 9, 3, 3, 56, tzinfo=timezone.utc),
         )

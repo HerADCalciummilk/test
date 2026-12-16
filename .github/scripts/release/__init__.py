@@ -4,5 +4,4 @@
   test_issue_sync.py   纯函数单测（不访问网络）
 
 CI：.github/workflows/issue-progress.yml
-Skill：.cursor/skills/algo-release/SKILL.md
 """

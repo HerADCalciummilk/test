@@ -24,15 +24,14 @@ GitHub 侧需配置 Actions Secrets 与分支保护规则，说明见 [算法审
 ## 目录约定（摘要）
 
 ```text
+# 当前算法包：仓库根目录 / 类别 / 算法包
+<category>/<pkg>/{src,cli,test,docs,nbs,resource}/
+
 # 中间目录（整理期）
 00temp/<pkg>/{src,cli,test,docs,nbs,resource}/
-
-# 正式目录（归档后）
-NIMM/<kind>/<pkg>/                    # 源码
-cli|test|docs|nbs|resource/<kind>/<pkg>/   # 配套（与 NIMM 同级）
 ```
 
-公共库 `NIMM/utils/` 不识别为算法包；变更仍走静态检查的文件级规则与 LLM 变更文件审核。细节见 [算法审核规范](docs/算法审核规范.md)。
+类别有 `ancillary`、`calibrate`、`consistency`、`diagnose_nowcast`、`downscale`、`multi_blend`、`probability`、`seamless`、`standardize`。类别下的 `utils` 不识别为算法包；变更仍走静态检查的文件级规则与 LLM 变更文件审核。细节见 [算法审核规范](docs/算法审核规范.md)。
 
 ## 脚本布局
 
@@ -41,7 +40,6 @@ cli|test|docs|nbs|resource/<kind>/<pkg>/   # 配套（与 NIMM 同级）
 .github/scripts/release/    # 需求 Issue 进展同步：issue_sync.py
 .github/ISSUE_TEMPLATE/     # 算法需求模板（须选 Milestone）
 .github/pull_request_template.md
-.cursor/skills/algo-release/  # 发版 Skill（人触发 gh release create）
 .cursor/skills/nimm-algo-review/   # 本地算法包审核 Skill（内含 local_review/ 程序）
 ```
 
