@@ -1,2 +1,0 @@
-"""Optical-flow nowcast algorithms."""
-

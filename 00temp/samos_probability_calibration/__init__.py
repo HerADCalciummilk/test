@@ -1,1 +1,0 @@
-# SAMOS probability calibration package.

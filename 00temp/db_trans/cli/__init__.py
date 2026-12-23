@@ -1,1 +1,0 @@
-"""Precipitation transform command module."""

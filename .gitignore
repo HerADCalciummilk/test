@@ -75,6 +75,7 @@ data/
 **/resource/cmpas*/
 **/resource/ec_*/
 **/*.json
+**/*.000
 
 # cursor配置（仅放行指定 skill，其余如 mcp.json 仍忽略）
 .cursorrules

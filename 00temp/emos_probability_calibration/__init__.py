@@ -1,1 +1,0 @@
-# EMOS probability calibration package.
