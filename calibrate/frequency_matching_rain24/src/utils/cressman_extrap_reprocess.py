@@ -93,8 +93,8 @@ def _import_optical_flow_src():
         while _OF_ROOT in sys.path:
             sys.path.remove(_OF_ROOT)
         sys.path.insert(0, _OF_ROOT)
-        from calibrate.frequency_matching_rain24.src.extrapolation_plugin import forecast as extrap
-        from calibrate.frequency_matching_rain24.src.lsqr_optical_flow_plugin import LsqrOpticalFlow as lsqr
+        from src.extrapolation_plugin import forecast as extrap
+        from src.lsqr_optical_flow_plugin import LsqrOpticalFlow as lsqr
     finally:
         sys.path[:] = path_before
         for prefix, saved in (("src", saved_src), ("utils", saved_utils)):
